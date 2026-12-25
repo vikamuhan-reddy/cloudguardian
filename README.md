@@ -58,6 +58,8 @@ It runs the unit tests before producing results and stops if validation fails.
 
 ## Running the visual dashboard (Streamlit)
 
+**Live Demo:** https://cloudguardian-ai.streamlit.app/ (hosted on Streamlit Community Cloud from `main` → `app.py`)
+
 ```powershell
 streamlit run app.py
 ```
