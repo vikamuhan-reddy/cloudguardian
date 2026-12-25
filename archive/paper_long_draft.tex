@@ -1,0 +1,965 @@
+\documentclass[conference]{IEEEtran}
+
+\usepackage{cite}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{url}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+
+\title{CloudGuardian: A Vendor-Neutral Framework for Explainable Cloud Incident Decision Support}
+
+\author{
+\IEEEauthorblockN{Author Name(s)}
+\IEEEauthorblockA{
+Department of Artificial Intelligence and Machine Learning\\
+Saveetha Engineering College\\
+Chennai, India\\
+Email: author@example.com
+}
+}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Cloud computing has become the foundation of modern digital infrastructure, enabling scalable and resilient applications across multi-cloud environments. Although advancements in cloud monitoring, observability, Artificial Intelligence for IT Operations (AIOps), and disaster recovery technologies have significantly improved fault detection and recovery, operational decision-making during cloud incidents remains highly dependent on the expertise of cloud operators. Existing solutions effectively detect anomalies, diagnose failures, and execute recovery procedures but do not formally model the operational reasoning process required to evaluate technical evidence, recovery readiness, and business context before selecting an appropriate response. This paper proposes \textit{CloudGuardian}, a vendor-neutral \textit{Operational Reasoning Framework (ORF)} for explainable cloud incident decision support. Given telemetry from a target cloud resource and its bounded dependency context, CloudGuardian integrates evidence extraction, situation assessment, root cause inference, recovery readiness evaluation, business impact assessment, decision intelligence, and recommendation generation to transform infrastructure telemetry into contextual operational knowledge and recommend appropriate response strategies, including resource scaling, service restart, rollback, failover, and disaster recovery. A proof-of-concept prototype is evaluated using representative cloud incident scenarios in a simulation-based cloud-resource environment. The proposed framework provides a reusable foundation for explainable operational decision support and aims to improve the consistency, transparency, and effectiveness of cloud incident management.
+\end{abstract}
+\begin{IEEEkeywords}
+Cloud Computing, Multi-Cloud, Cloud Incident Management, Operational Reasoning, Decision Support Systems, AIOps, Explainable Artificial Intelligence (XAI), Cloud Resilience
+\end{IEEEkeywords}
+
+
+\section{Introduction}
+\label{sec:intro}
+
+Cloud computing has fundamentally transformed the way organizations design, deploy, and manage modern software systems by providing scalable, on-demand, and cost-effective computing resources. The rapid adoption of cloud-native architectures, microservices, and distributed applications has accelerated the transition toward multi-cloud environments, where services are deployed across multiple cloud providers to improve availability, flexibility, and resilience. As enterprises increasingly depend on cloud infrastructures to support business-critical services, ensuring operational reliability and minimizing service disruptions have become essential objectives~\cite{armbrust2010view,marston2011cloud}.
+
+To achieve these objectives, cloud platforms provide a wide range of operational technologies, including infrastructure monitoring, observability, automated alerting, AIOps, and disaster recovery solutions. These technologies enable continuous monitoring of infrastructure resources, anomaly detection, performance analysis, event correlation, and automated recovery actions that improve system availability. Despite these capabilities, modern cloud environments generate large volumes of heterogeneous operational data originating from infrastructure metrics, application logs, distributed traces, configuration states, and cloud services. The increasing scale and complexity of these environments make incident diagnosis and operational response progressively more challenging, particularly in heterogeneous multi-cloud deployments~\cite{cheng2023aiops,levy2021cloudobservability}.
+
+During cloud incidents, operators must interpret technical evidence, determine the underlying cause of failures, evaluate recovery readiness, assess potential business impact, and select an appropriate operational response. Although existing AIOps platforms effectively automate tasks such as anomaly detection, event correlation, and root cause analysis, their primary objective is to identify and diagnose operational issues rather than supporting end-to-end rather than supporting end-to-end operational decision making~\cite{cheng2023aiops,rcacopilot,rcagent2024}. They generally do not provide a formal reasoning process that jointly evaluates technical evidence, operational readiness, and business context to justify why one response strategy should be preferred over another. Consequently, the final operational decision often remains dependent on the knowledge and experience of cloud engineers, resulting in inconsistent decision-making, delayed incident response, limited auditability, and knowledge that is difficult to transfer across operational teams.
+
+These challenges become more significant in multi-cloud environments, where cloud providers offer different monitoring services, operational workflows, and recovery mechanisms. As a result, organizations often rely on provider-specific operational practices, making it difficult to establish a consistent and explainable incident decision-making process across heterogeneous cloud platforms. This highlights the need for a vendor-neutral operational reasoning approach capable of integrating operational evidence independently of any specific cloud provider while supporting consistent decision-making across diverse cloud infrastructures~\cite{toosi2014survey}.
+
+A cloud incident is typically first observed at a single affected resource, such as a virtual machine, container, database instance, or load balancer, whose telemetry crosses an anomaly threshold. However, resources in modern cloud deployments rarely operate in isolation, and reasoning restricted to the affected resource alone can be insufficient to explain the incident, while reasoning over an entire cloud account or fleet is neither necessary nor tractable for producing a timely, explainable response. Section~\ref{subsec:bounded-context} formalizes this observation as a bounded dependency context that anchors reasoning to the resource where an incident is observed while allowing evidence to be drawn from a bounded set of causally or topologically related resources when needed.
+
+To address this challenge, this paper proposes \textit{CloudGuardian}, a vendor-neutral \textit{Operational Reasoning Framework (ORF)} for explainable cloud incident decision support. The proposed framework formalizes the operational reasoning process by integrating evidence extraction, situation assessment, root cause inference, recovery readiness evaluation, business impact assessment, decision intelligence, and recommendation generation into a structured reasoning pipeline anchored to a target cloud resource and its bounded dependency context. Rather than replacing existing monitoring, observability, or disaster recovery platforms, \textit{CloudGuardian} complements them by providing an explainable decision-support layer that assists cloud operators in selecting appropriate response strategies based on both technical and operational context.
+
+
+\section{Related Work}
+\label{sec:related-work}
+
+\subsection{Artificial Intelligence for IT Operations}
+
+Artificial Intelligence for IT Operations (AIOps) integrates artificial intelligence techniques with operational telemetry, including metrics, logs, traces, and events, to improve the management of cloud services. Cheng \textit{et al.} categorize existing AIOps research into four major operational tasks: \textbf{incident detection, failure prediction, root cause analysis, and automated actions}, while also identifying challenges such as heterogeneous monitoring data, scalability, explainability, and limited labelled datasets~\cite{cheng2023aiops}.
+
+The survey indicates that current AIOps research mainly investigates individual operational capabilities rather than modelling the complete reasoning process followed by cloud operators when responding to incidents.
+
+\subsection{Cloud Anomaly Detection}
+
+Detecting abnormal behaviour from operational telemetry forms the first stage of most AIOps systems. Donut proposed an unsupervised Variational Autoencoder-based framework for detecting anomalies in seasonal business KPIs without requiring labelled data, demonstrating strong performance on production web application metrics~\cite{donut}.
+
+Similarly, Microsoft's Time-Series Anomaly Detection Service introduced a production-scale monitoring pipeline combining Spectral Residual analysis with convolutional neural networks to continuously monitor millions of operational metrics while emphasizing accuracy, efficiency, and generalization across different time-series patterns~\cite{srcnn}.
+
+Although these methods effectively identify abnormal operational behaviour, their objective is limited to anomaly detection and alert generation. They do not evaluate the operational context, business criticality, recovery readiness, or subsequent decision-making process~\cite{donut,srcnn}.
+
+\subsection{Root Cause Analysis}
+
+Root cause analysis aims to identify the underlying source of operational failures after anomalies have been detected. Existing RCA techniques generally follow two complementary directions. \textbf{Topology-driven} methods such as MicroRCA exploit dependency graphs and anomaly propagation within microservice architectures, correlating service-level anomalies with infrastructure resource utilization to localize faulty services without requiring application instrumentation~\cite{microrca}.
+
+In contrast, \textbf{causal-inference-based} approaches such as Budhathoki \textit{et al.} explicitly model causal relationships between variables using causal graphs and functional causal models, quantifying each variable's contribution to an observed outlier and thereby providing causal explanations rather than correlation alone~\cite{budhathoki2022causal}.
+
+Together, these directions show that root cause techniques can localize \textit{where} a failure originates, either structurally or causally, but they primarily terminate after identifying the probable root cause. Neither extends reasoning toward recovery readiness, business priorities, or operational decision support ~\cite{microrca,budhathoki2022causal}.
+
+\subsection{Automated Mitigation}
+
+Beyond diagnosis, recent research has investigated proactive and adaptive operational mitigation. Narya proposes a preventive and adaptive failure mitigation framework deployed in Microsoft Azure that predicts imminent host failures using multi-layer operational signals and selects mitigation actions through online experimentation and reinforcement learning to reduce virtual machine interruptions~\cite{narya}.
+
+While Narya demonstrates that adaptive, learning-based mitigation substantially outperforms static, ad-hoc policies in production, its mitigation decisions are driven purely by predicted technical impact. It does not incorporate business criticality or organizational policy into the choice of action.
+
+\subsection{Large Language Models for Cloud Operations}
+
+Recent advances in Large Language Models (LLMs) have introduced a progression of approaches for cloud incident management, moving from prompting existing models toward increasingly autonomous reasoning.
+
+Ahmed \textit{et al.} conducted one of the earliest large-scale studies evaluating GPT-3.x-based models for recommending both root causes and mitigation steps from historical cloud incidents, demonstrating that LLMs can meaningfully assist engineers during incident diagnosis~\cite{ahmed2023recommending}.
+
+Building on this direction, Zhang \textit{et al.} proposed an in-context learning framework that eliminates the need for expensive model fine-tuning by retrieving relevant historical incidents to prompt GPT-4 directly at inference time, achieving substantial improvements over previous fine-tuned approaches~\cite{zhang2023gpt4rca}.
+
+Rather than focusing solely on improving the LLM's reasoning input, RCACopilot shifts toward \textit{integration}: it automatically collects diagnostic information, predicts root-cause categories, and generates explanatory narratives for cloud incidents within Microsoft's operational workflow~\cite{rcacopilot}.
+
+Most recently, RCAgent extends this line of work toward \textit{autonomy}, introducing a tool-augmented LLM agent capable of collecting diagnostic evidence, interacting with the execution environment, and performing multi-step reasoning through a thought-action-observation loop rather than following a fixed diagnostic workflow~\cite{rcagent2024}.
+
+Taken together, this progression, from prompting, to retrieval-augmented reasoning, to integrated diagnosis, to autonomous agency, demonstrates the growing sophistication of LLM-assisted incident management. Based on the reviewed studies, these approaches primarily focus on incident diagnosis and root cause analysis rather than jointly incorporating recovery readiness, business impact, and organizational decision policies into a unified operational reasoning process.
+
+\subsection{Research Gap}
+
+Despite significant advances in anomaly detection, root cause analysis, automated mitigation, and LLM-assisted incident diagnosis, existing approaches primarily optimize isolated operational tasks. Consequently, cloud operators must manually synthesize information from monitoring systems, recovery mechanisms, operational policies, and business priorities before selecting an appropriate operational response.
+
+To address this limitation, this work proposes \textit{CloudGuardian}, a vendor-neutral \textit{Operational Reasoning Framework (ORF)} that models cloud operations as a sequence of interconnected reasoning modules comprising \textbf{Evidence Extraction, Situation Assessment, Root Cause Inference, Recovery Readiness Evaluation, Business Impact Assessment, Decision Intelligence, and Recommendation Generation}. CloudGuardian complements existing monitoring, anomaly detection, root cause analysis, and mitigation techniques by integrating their outputs into a unified, explainable operational reasoning pipeline that supports informed cloud operational decision-making.
+
+\section{Problem Formulation}
+\label{sec:problem}
+
+\subsection{System Input and Output}
+
+Cloud incidents are typically first observed at a single \emph{target resource} $R_i$ (e.g., a virtual machine, container, database instance, or load balancer) where an anomaly or service degradation is detected. Let the operational state of this target resource at time $t$ be represented as
+
+\begin{equation}
+S_t(R_i)=\{M_t(R_i),L_t(R_i),T_t(R_i),C_t(R_i),E_t(R_i)\},
+\label{eq:state}
+\end{equation}
+
+where $M_t(R_i)$ denotes infrastructure metrics, $L_t(R_i)$ represents application and system logs, $T_t(R_i)$ denotes distributed traces, $C_t(R_i)$ represents configuration and deployment information, and $E_t(R_i)$ denotes operational events associated with $R_i$.
+
+Given the observed operational state $S_t(R_i)$, the objective is to determine an operational decision for that resource,
+
+\begin{equation}
+D_t(R_i)=f\big(S_t(R_i)\big),
+\label{eq:decision}
+\end{equation}
+
+where $f(\cdot)$ represents the operational reasoning process that transforms heterogeneous operational evidence into an appropriate incident response recommendation for $R_i$.
+
+Unlike conventional AIOps systems that primarily focus on anomaly detection or root cause analysis in isolation, the desired reasoning process should jointly evaluate multiple operational perspectives, including technical evidence, recovery readiness, and business impact, before selecting an operational response. For this to be tractable and explainable, we do not treat $f(\cdot)$ as a single monolithic mapping. Instead, we decompose it into a sequence of interconnected reasoning functions, each addressing a distinct sub-problem of operational decision-making.
+
+The decomposition of $f(\cdot)$ into modular reasoning functions serves two purposes. First, it separates distinct operational concerns, such as evidence extraction, situation assessment, causal reasoning, recovery assessment, and decision making, allowing each function to be independently analyzed and validated. Second, it enables different computational paradigms, including statistical models, graph-based reasoning, rule-based inference, and large language models, to be employed only where their capabilities align with the mathematical objective of the corresponding function. The specific computational realization of each function is addressed separately in the System Model.
+
+\subsection{Bounded Dependency Context}
+\label{subsec:bounded-context}
+
+A cloud incident observed at $R_i$ may not be explainable using the telemetry of $R_i$ alone. In real deployments, resources rarely operate in isolation, an overloaded database can manifest as elevated latency on a dependent API service, and a noisy neighbor on shared infrastructure can degrade an otherwise healthy virtual machine. Reasoning restricted strictly to $S_t(R_i)$ would therefore be unable to explain a substantial class of real-world incidents~\cite{microrca,rcagent2024}.
+
+To capture such cross-resource effects without requiring fleet-wide reasoning, we define a bounded dependency neighborhood around the target resource. Let $\mathcal{G} = (\mathcal{N}, \mathcal{E})$ denote the dependency graph over the subset of cloud resources with an observed or configured relationship to $R_i$ (e.g., service calls, shared host placement, load-balancer membership, or database connections), where $\mathcal{N}$ is the set of resource nodes and $\mathcal{E}$ the set of dependency edges. We restrict reasoning to the $k$-hop neighborhood of the target resource,
+
+\begin{equation}
+\mathcal{N}_k(R_i) = \{ R_j \in \mathcal{N} \mid \operatorname{dist}_{\mathcal{G}}(R_i, R_j) \leq k \},
+\label{eq:neighborhood}
+\end{equation}
+
+where $\operatorname{dist}_{\mathcal{G}}(\cdot,\cdot)$ denotes shortest path length in $\mathcal{G}$, and $k$ is a configurable radius (default $k=1$, i.e., direct dependencies only). The evidence space available to the reasoning process is then extended from the target resource alone to its bounded dependency context,
+
+\begin{equation}
+\widetilde{S}_t(R_i) = \bigcup_{R_j \,\in\, \mathcal{N}_k(R_i) \,\cup\, \{R_i\}} S_t(R_j).
+\label{eq:bounded-state}
+\end{equation}
+
+This design preserves the resource-centric framing of the problem, the reasoning trigger and the final decision $D_t(R_i)$ both concern a single target resource, while allowing the framework to attribute an anomaly to a causally or topologically related resource when the evidence at $R_i$ alone is insufficient. Because $k$ is small (default $k=1$), $|\mathcal{N}_k(R_i)|$ remains bounded in practice, keeping evidence collection tractable without requiring account-wide topology discovery.
+
+\subsection{Functional Decomposition of the Reasoning Process}
+\label{subsec:functions}
+
+We define $f(\cdot)$ as a composition of seven functions, $f = g_7 \circ g_6 \circ g_5 \circ g_4 \circ g_3 \circ g_2 \circ g_1$, where each $g_i$ formalizes one mathematical sub-problem of operational reasoning. Table~\ref{tab:notation} summarizes the notation used across functions.
+
+\textbf{Evidence Extraction Function.}
+Raw telemetry $S_t(R_i)$ is heterogeneous in format, sampling rate, and semantics. This function normalizes it into a structured evidence representation:
+
+\begin{equation}
+V_t = g_1\big(S_t(R_i)\big), \quad V_t \in \mathbb{R}^n,
+\label{eq:evidence}
+\end{equation}
+
+where $V_t$ is an $n$-dimensional evidence vector capturing normalized signal values (e.g., CPU utilization, error rates, latency percentiles) drawn from $M_t(R_i), L_t(R_i), T_t(R_i), C_t(R_i), E_t(R_i)$.
+
+\textbf{Situation Assessment Function.}
+Given the evidence vector $V_t$ and a historical baseline profile $H_t(R_i)$ of expected behavior for the target resource, this function classifies the overall operational condition of $R_i$ into a discrete situation state:
+
+\begin{equation}
+\Sigma_t(R_i) = g_2\big(V_t, H_t(R_i)\big), \quad \Sigma_t(R_i) \in \{\textsc{Normal}, \textsc{Warning}, \textsc{Degraded}, \textsc{Critical}\},
+\label{eq:situation}
+\end{equation}
+
+where $\Sigma_t(R_i)$ represents the holistic operational situation of the target resource, derived by aggregating per-signal deviations from $H_t(R_i)$ rather than reporting them individually. This distinguishes situation assessment, which characterizes the state of $R_i$ as a whole, from per-signal anomaly scoring, which is subsumed as an intermediate quantity within $g_2$.
+
+\textbf{Root Cause Inference Function.}
+Given the situation state $\Sigma_t(R_i)$, the bounded dependency context $\widetilde{S}_t(R_i)$ from Eq.~\eqref{eq:bounded-state}, and the dependency graph $\mathcal{G}$, this function ranks candidate root causes among $R_i$ and its bounded neighborhood:
+
+\begin{equation}
+R_t = g_3\big(\Sigma_t(R_i), \widetilde{S}_t(R_i), \mathcal{G}\big) = \{(R_j, c_j) \mid R_j \in \mathcal{N}_k(R_i) \cup \{R_i\}\},
+\label{eq:rootcause}
+\end{equation}
+
+where $c_j \in [0,1]$ is the estimated causal contribution of resource $R_j$ to the situation observed at $R_i$, and $R_t$ is the resulting ranked candidate set. Unlike fleet-wide root cause analysis, $g_3$ operates strictly over the bounded neighborhood $\mathcal{N}_k(R_i)$ rather than the full resource graph $\mathcal{N}$, keeping causal inference scoped to the incident at hand.
+
+\textbf{Readiness Assessment Function.}
+Given the identified root cause candidates $R_t$ and the operational state $S_t(R_i)$ of the target resource, this function evaluates the system's capacity to safely execute a recovery action, accounting for operational constraints such as redundancy availability, active migrations, and scheduling restrictions:
+
+\begin{equation}
+Q_t = g_4\big(R_t, S_t(R_i)\big), \quad Q_t \in [0,1],
+\label{eq:readiness}
+\end{equation}
+
+where $Q_t$ is a scalar readiness score indicating the system's preparedness for intervention on $R_i$.
+
+\textbf{Business Impact Assessment Function.}
+Given the root cause candidates $R_t$ and a business criticality weighting $W = \{w_1, \dots, w_k\}$ assigned to each affected resource or customer tier, this function estimates the operational cost of the anomaly:
+
+\begin{equation}
+B_t = g_5(R_t, W), \quad B_t \in \mathbb{R}^{+},
+\label{eq:impact}
+\end{equation}
+
+where $B_t$ is a business impact score reflecting the weighted criticality of the resources implicated in $R_t$.
+
+\textbf{Decision Intelligence Function.}
+Given the root cause candidates $R_t$, readiness score $Q_t$, business impact score $B_t$, and a set of organizational policy constraints $P$, this function selects an operational response for the target resource from the space of admissible actions $\mathcal{A}$:
+
+\begin{equation}
+D_t(R_i) = g_6(R_t, Q_t, B_t, P), \quad D_t(R_i) \in \mathcal{A},
+\label{eq:decision-intel}
+\end{equation}
+
+where $\mathcal{A}$ denotes the set of admissible mitigation and escalation actions satisfying $P$. Specifically, $g_6$ selects the action $D_t(R_i) \in \mathcal{A}$ that satisfies all constraints in $P$ while jointly minimizing residual operational risk (informed by $Q_t$) and business impact (informed by $B_t$).
+
+\textbf{Recommendation Generation Function.}
+Given the selected decision $D_t(R_i)$, this function produces a human-interpretable recommendation that exposes the rationale behind the decision:
+
+\begin{equation}
+\text{Rec}_t(R_i) = g_7\big(D_t(R_i)\big) = \big(D_t(R_i), \rho_t, \kappa_t\big),
+\label{eq:recommendation}
+\end{equation}
+
+where $\rho_t$ is a rationale referencing the contributing evidence, root cause, readiness, and business-impact factors, and $\kappa_t \in [0,1]$ is a confidence score associated with the recommendation.
+
+\begin{table}[t]
+\centering
+\caption{Notation used in the functional decomposition.}
+\label{tab:notation}
+\begin{tabular}{ll}
+\toprule
+Symbol & Description \\
+\midrule
+$R_i$ & Target resource where the incident is observed \\
+$S_t(R_i)$ & Operational state of $R_i$ at time $t$ \\
+$\mathcal{G}$ & Dependency graph over related cloud resources \\
+$\mathcal{N}_k(R_i)$ & Bounded $k$-hop dependency neighborhood of $R_i$ \\
+$\widetilde{S}_t(R_i)$ & Operational state over $R_i$'s bounded context \\
+$V_t$ & Normalized evidence vector \\
+$H_t(R_i)$ & Historical baseline behavior profile of $R_i$ \\
+$\Sigma_t(R_i)$ & Discrete operational situation state of $R_i$ \\
+$R_t$ & Ranked root cause candidate set \\
+$Q_t$ & Recovery readiness score \\
+$W$ & Business criticality weighting \\
+$B_t$ & Business impact score \\
+$P$ & Organizational policy constraints \\
+$\mathcal{A}$ & Space of admissible operational actions \\
+$\mathcal{A}_P$ & Admissible actions satisfying $P$ (Eq.~\eqref{eq:admissible}) \\
+$D_t(R_i)$ & Selected operational decision for $R_i$ \\
+$\text{Rec}_t(R_i)$ & Final explainable recommendation for $R_i$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Research Problem}
+
+Accordingly, this work addresses the following research problem:
+
+\begin{quote}
+\textit{How can operational evidence from a target cloud resource and its bounded dependency context be systematically transformed into a sequence of explainable reasoning functions whose composition yields a consistent, vendor-neutral operational decision for that resource?}
+\end{quote}
+
+Because $f$ is defined as a composition of independent functions rather than a single end-to-end mapping, each $g_i$ is independently inspectable, individually validated, and separately replaceable without altering the remainder of the reasoning pipeline. This compositional property forms the theoretical basis for the explainability and modularity goals of the proposed framework. The computational realization of each function $g_i$, including the specific models and mechanisms used to implement it, is presented in the System Model in the following section.
+
+\section{System Model}
+\label{sec:system-model}
+
+While Section~\ref{sec:problem} formalizes operational reasoning as a composition of seven mathematically distinct functions $f = g_7 \circ g_6 \circ g_5 \circ g_4 \circ g_3 \circ g_2 \circ g_1$, it deliberately leaves the computational realization of each function unspecified. This section presents the system-level architecture of \textit{CloudGuardian}, describing how each function $g_i$ is realized, how the bounded dependency graph $\mathcal{G}$ introduced in Section~\ref{subsec:bounded-context} is constructed and maintained, and how data flows between modules to produce an explainable operational decision.
+
+\subsection{Design Principles}
+\label{subsec:design-principles}
+
+The system architecture is guided by three principles that follow directly from the problem formulation.
+
+\textbf{P1 -- Paradigm-appropriate computation.} Each function $g_i$ is realized using the computational paradigm best suited to its mathematical objective, rather than adopting a single model or agentic framework uniformly across the pipeline. Retrieval-oriented functions that consume heterogeneous, provider-specific telemetry are realized as tool-augmented components, whereas functions requiring deterministic, auditable behavior are realized as explicit statistical or rule-based procedures.
+
+\textbf{P2 -- Bounded evidence collection.} Consistent with Eq.~\eqref{eq:neighborhood}, evidence collection is restricted to the target resource $R_i$ and its $k$-hop dependency neighborhood $\mathcal{N}_k(R_i)$. The system never queries telemetry outside this bounded context, which keeps evidence collection cost proportional to the size of the incident rather than the size of the cloud account.
+
+\textbf{P3 -- Separable, inspectable modules.} Each module implementing $g_i$ exposes its output independently, consistent with the compositional property argued in Section~\ref{sec:problem}. A module's output can be inspected, logged, and evaluated without executing the remainder of the pipeline, which is what makes the framework's explainability property verifiable rather than merely asserted.
+
+\subsection{Architecture Overview}
+\label{subsec:architecture}
+
+Figure~\ref{fig:architecture} shows the high-level architecture of CloudGuardian, organized into four layers: (i) a \textit{Telemetry Layer} that interfaces with cloud provider monitoring services, (ii) a \textit{Reasoning Layer} that implements the seven functions $g_1$--$g_7$, (iii) a \textit{Dependency Layer} that constructs and maintains $\mathcal{G}$, and (iv) a \textit{Presentation Layer} that surfaces $\text{Rec}_t(R_i)$ to the cloud operator.
+
+\begin{figure}[t]
+\centering
+% \includegraphics[width=\linewidth]{figures/architecture.pdf}
+\caption{CloudGuardian system architecture. An incident trigger at target resource $R_i$ invokes bounded evidence collection over $\mathcal{N}_k(R_i)$, followed by the seven-stage reasoning pipeline $g_1$--$g_7$, producing an explainable recommendation $\text{Rec}_t(R_i)$.}
+\label{fig:architecture}
+\end{figure}
+
+Reasoning is triggered when a monitored signal on $R_i$ crosses a configured threshold, at which point the Telemetry Layer collects $S_t(R_i)$ and, if the Dependency Layer determines that $\mathcal{N}_1(R_i) \neq \emptyset$, extends collection to the bounded context $\widetilde{S}_t(R_i)$ as defined in Eq.~\eqref{eq:bounded-state}. The Reasoning Layer then executes $g_1$ through $g_7$ sequentially, and the Presentation Layer renders the resulting recommendation for the operator.
+
+\subsection{Computational Realization of Reasoning Functions}
+\label{subsec:realization}
+
+Table~\ref{tab:realization} summarizes how each function $g_i$ is realized, following principle P1. Functions are grouped into two classes: \textit{retrieval-oriented} functions, which are implemented as tool-augmented components that query external, provider-specific systems, and \textit{deterministic} functions, which are implemented as explicit procedures with fixed, auditable logic.
+
+\begin{table}[t]
+\centering
+\caption{Computational realization of reasoning functions in the prototype.}
+\label{tab:realization}
+\begin{tabular}{lll}
+\toprule
+Function & Class & Prototype realization \\
+\midrule
+$g_1$ (Evidence) & Deterministic & Evidence normalization \\
+$g_2$ (Situation) & Deterministic & Threshold-based classification \\
+$g_3$ (Root Cause) & Deterministic & Bounded graph-based ranking \\
+$g_4$ (Readiness) & Deterministic & Weighted readiness scoring \\
+$g_5$ (Business Impact) & Deterministic & Weighted impact scoring \\
+$g_6$ (Decision) & Deterministic & Policy-constrained rules \\
+$g_7$ (Recommendation) & Deterministic & Template-based explanation \\
+\bottomrule
+\end{tabular}
+\end{table} 
+
+\subsubsection{Retrieval-oriented functions ($g_1$, $g_3$, $g_4$)}
+
+$g_1$, $g_3$, and $g_4$ share a common requirement: each must retrieve heterogeneous telemetry from cloud provider APIs whose schemas, authentication mechanisms, and semantics differ across vendors. Implementing this retrieval logic separately for each provider would tightly couple the reasoning pipeline to specific vendor SDKs, undermining the vendor-neutrality goal stated in Section~\ref{sec:problem}.
+
+For the simulation prototype, provider-specific retrieval is abstracted
+through a common internal resource representation. This allows the
+reasoning modules to operate independently of a specific cloud-provider
+API while avoiding dependence on live cloud infrastructure during
+evaluation. Provider-specific adapters can be introduced in future
+implementations without changing the core reasoning interfaces.
+
+For $g_3$ specifically, the tool-augmented component performs bounded neighborhood traversal: given the situation state $\Sigma_t(R_i)$, it queries telemetry for $R_i$, evaluates whether the observed situation is explainable from $R_i$'s own signals, and, if not, issues further tool calls for each $R_j \in \mathcal{N}_1(R_i)$ before aggregating causal contribution scores $c_j$. This traversal is capped at the configured radius $k$ (Section~\ref{subsec:bounded-context}), preventing unbounded tool-call expansion.
+
+\subsubsection{Deterministic functions ($g_2$, $g_5$, $g_6$)}
+
+$g_2$, $g_5$, and $g_6$ are realized as explicit, non-agentic procedures. This choice follows directly from principle P1 and from the explainability goal of the framework: these functions govern classification against a baseline, weighted impact scoring, and constrained action selection, respectively, none of which require retrieval or open-ended synthesis, and all of which benefit from being deterministic and auditable.
+
+$g_2$ computes $\Sigma_t(R_i)$ using a statistical deviation score over $V_t$ relative to $H_t(R_i)$ (Eq.~\eqref{eq:situation}), thresholded into the four discrete situation states. $g_5$ computes $B_t$ as a weighted sum over the business criticality weights $W$ associated with resources in $R_t$ (Eq.~\eqref{eq:impact}). $g_6$ implements the constrained selection
+
+\begin{equation}
+\mathcal{A}_{P} = \{a \in \mathcal{A} \mid a \text{ satisfies } P\},
+\label{eq:admissible}
+\end{equation}
+
+filtering $\mathcal{A}$ to the admissible subset $\mathcal{A}_P$, then selecting the action
+
+\begin{equation}
+D_t(R_i) = \arg\min_{a \in \mathcal{A}_P} \big[\lambda_1 (1 - Q_t) + \lambda_2 B_t\big],
+\label{eq:decision-objective}
+\end{equation}
+
+where $\lambda_1, \lambda_2 \geq 0$ are configurable weights balancing residual operational risk against business impact.
+
+Deliberately excluding $g_6$ from agentic or LLM-based implementation is a design decision, not an omission: because $g_6$ is the function whose output determines the operational action taken, keeping it deterministic ensures that every decision is reproducible and traceable to an explicit rule, which directly supports the explainability property motivated in Section~\ref{sec:problem}.
+
+\subsubsection{Generative function ($g_7$)}
+
+$g_7$ differs from $g_1$--$g_6$ in that its objective is synthesis rather than retrieval or classification: given the already-computed decision $D_t(R_i)$ and the intermediate outputs of $g_3$, $g_4$, and $g_5$, it produces a natural-language rationale $\rho_t$ and confidence score $\kappa_t$. In the current prototype, $g_7$ is implemented using deterministic templates that synthesize the selected action, situation state, leading candidate, readiness, business impact, and rejected actions into an operator-facing explanation. An LLM-based realization is considered a
+future extension rather than part of the evaluated implementation.
+
+\subsection{Dependency Graph Construction}
+For the simulation prototype, the dependency graph is generated
+explicitly as part of each synthetic scenario. The graph contains
+resource nodes and directed dependency relationships corresponding to
+the selected topology. This representation allows the bounded
+neighbourhood $\mathcal{N}_k(R_i)$ to be constructed deterministically
+during evaluation.
+
+The prototype evaluates chain, branching, and fan-out topologies with
+different resource counts and fault locations. Provider-specific
+configuration and telemetry-derived dependency discovery are outside
+the current implementation scope and are reserved for future
+provider-integrated versions.
+
+\subsection{Data Flow Summary}
+\label{subsec:dataflow}
+
+Algorithm~\ref{alg:pipeline} summarizes the end-to-end data flow through the system, corresponding directly to the composition $f = g_7 \circ \cdots \circ g_1$ defined in Section~\ref{sec:problem}.
+
+\begin{algorithm}[t]
+\caption{CloudGuardian Reasoning Pipeline}
+\label{alg:pipeline}
+\begin{algorithmic}[1]
+\REQUIRE Target resource $R_i$, dependency graph $\mathcal{G}$, radius $k$
+\STATE $S_t(R_i) \gets$ collect telemetry for $R_i$ \COMMENT{$g_1$ input}
+\STATE $V_t \gets g_1(S_t(R_i))$
+\STATE $\Sigma_t(R_i) \gets g_2(V_t, H_t(R_i))$
+\IF{$\Sigma_t(R_i) \neq \textsc{Normal}$}
+    \STATE $\mathcal{N}_k(R_i) \gets$ lookup in $\mathcal{G}$ \COMMENT{Eq.~\eqref{eq:neighborhood}}
+    \STATE $\widetilde{S}_t(R_i) \gets$ collect telemetry over $\mathcal{N}_k(R_i) \cup \{R_i\}$
+    \STATE $R_t \gets g_3(\Sigma_t(R_i), \widetilde{S}_t(R_i), \mathcal{G})$
+    \STATE $Q_t \gets g_4(R_t, S_t(R_i))$
+    \STATE $B_t \gets g_5(R_t, W)$
+    \STATE $D_t(R_i) \gets g_6(R_t, Q_t, B_t, P)$
+    \STATE $\text{Rec}_t(R_i) \gets g_7(D_t(R_i))$
+    \RETURN $\text{Rec}_t(R_i)$
+\ELSE
+    \RETURN \textsc{No Action Required}
+\ENDIF
+\end{algorithmic}
+\end{algorithm}
+
+This pipeline structure has two practical consequences for the prototype presented in Section~\ref{sec:prototype}. First, the early exit at line 4 means the costlier retrieval-oriented functions ($g_3$, $g_4$) are only invoked when $g_2$ has already determined that the resource is not operating normally, keeping tool-call volume proportional to genuine incidents rather than routine monitoring. Second, because each line corresponds to a single, independently defined function from Section~\ref{sec:problem}, the pipeline can be evaluated incrementally, each module's output can be validated against ground truth independently of downstream modules, which is the practical mechanism behind the modularity property argued in Section~\ref{sec:problem}.
+
+The specific tools, models, and configuration used to instantiate this architecture, along with the prototype's cloud environment, are described in Section~\ref{sec:prototype}.
+
+\section{Proposed Operational Reasoning Framework}
+\label{sec:framework}
+
+Sections~\ref{sec:problem} and~\ref{sec:system-model} defined the seven reasoning functions $g_1$--$g_7$ and their computational realization. This section does not restate that formalism. Instead, it explains the two design distinctions that govern how CloudGuardian moves between stages, and then traces a single representative incident through the complete pipeline to illustrate how the framework behaves in practice.
+
+\subsection{Two Governing Distinctions}
+\label{subsec:governing-distinctions}
+
+CloudGuardian's control flow is shaped by two distinctions that are easy to state but consequential for the framework's behavior.
+
+\textbf{Where an incident is observed versus where it originates.} An anomaly is always observed at a specific target resource $R_i$, but $R_i$ is not necessarily the resource responsible for the underlying problem. For example, elevated latency observed at an API resource may be attributable to an overloaded database resource within $R_i$'s bounded dependency neighborhood $\mathcal{N}_k(R_i)$. CloudGuardian therefore separates the \emph{trigger location} from the \emph{causal location}: $\Sigma_t(R_i)$ is always evaluated at $R_i$, while $R_t$ (Eq.~\eqref{eq:rootcause}) may implicate any resource in $\mathcal{N}_k(R_i) \cup \{R_i\}$.
+
+\textbf{What is causing the problem versus whether it is safe to act on it.} Identifying a probable root cause does not by itself justify executing a recovery action. CloudGuardian keeps root cause inference ($g_3$) and readiness assessment ($g_4$) as separate functions specifically so that a high-confidence root cause with low recovery readiness (e.g., no available standby, an active migration in progress) does not automatically trigger an intervention. This separation is what allows $Q_t$ to act as a genuine gate on action selection in $g_6$, rather than a secondary annotation on the diagnosis.
+
+Both distinctions are already encoded in the functional decomposition of Section~\ref{sec:problem}; they are stated here explicitly because they are the two design choices most responsible for CloudGuardian's behavior on the incident traced below.
+
+\subsection{Illustrative Walkthrough}
+\label{subsec:walkthrough}
+
+To make the abstract pipeline concrete, we trace one representative incident through all seven stages. The scenario is illustrative, using representative values consistent with the prototype's configuration described in Section~\ref{sec:prototype}, rather than a reported experimental result.
+
+\textbf{Trigger.} A monitored latency signal on an API service resource, $R_i = \texttt{api-gateway-03}$, crosses its configured threshold: p99 latency rises from a baseline of 120\,ms to 940\,ms over a five-minute window.
+
+\textbf{$g_1$ -- Evidence Extraction.} Telemetry for \texttt{api-gateway-03} is normalized into $V_t$, including latency percentiles, request rate, error rate, and recent deployment events. No unusual error rate or recent deployment is present, so the evidence vector alone does not point to a cause local to $R_i$.
+
+\textbf{$g_2$ -- Situation Assessment.} Comparing $V_t$ against the historical baseline $H_t(R_i)$, the latency deviation is large relative to typical variation for this resource. $g_2$ classifies $\Sigma_t(R_i) = \textsc{Degraded}$, which is not \textsc{Normal}, so the pipeline proceeds past the early-exit check in Algorithm~\ref{alg:pipeline}.
+
+\textbf{Context expansion.} Because $\Sigma_t(R_i) \neq \textsc{Normal}$, the Dependency Layer retrieves $\mathcal{N}_1(\texttt{api-gateway-03})$ from $\mathcal{G}$, returning one downstream dependency, a database instance \texttt{orders-db-primary}, connected via a configuration-derived edge (Section~\ref{subsec:graph-construction}). Telemetry for this resource is added to $\widetilde{S}_t(R_i)$.
+
+\textbf{$g_3$ -- Root Cause Inference.} Evaluating $\Sigma_t(R_i)$ against $\widetilde{S}_t(R_i)$ and $\mathcal{G}$, $g_3$ finds that \texttt{orders-db-primary} shows sustained CPU utilization above 95\% beginning shortly before the latency deviation at $R_i$. The resulting candidate set is $R_t = \{(\texttt{orders-db-primary}, 0.87), (\texttt{api-gateway-03}, 0.13)\}$: the database instance, not the resource where the anomaly was observed, is ranked as the dominant contributor.
+
+\textbf{$g_4$ -- Readiness Assessment.} For the leading candidate, \texttt{orders-db-primary}, $g_4$ checks whether a safe intervention is currently possible. A synchronized standby replica is available and no migration is in progress, yielding $Q_t = 0.81$, indicating that failover to the standby is a low-risk option.
+
+\textbf{$g_5$ -- Business Impact Assessment.} \texttt{orders-db-primary} is configured with a high criticality weight (it serves the checkout path), so $g_5$ returns an elevated business impact score $B_t$ reflecting revenue-sensitive traffic rather than treating this as a routine backend fluctuation.
+
+\textbf{$g_6$ -- Decision Intelligence.} With a high-confidence, high-impact root cause and high readiness ($Q_t = 0.81$), $g_6$ filters the admissible action space $\mathcal{A}$ against policy constraints $P$ (e.g., failover requires no active maintenance window, which is satisfied) and selects $D_t(R_i) = \texttt{failover(orders-db-primary} \rightarrow \texttt{standby)}$ via Eq.~\eqref{eq:decision-objective}, since failover minimizes the combination of residual risk and business impact among the admissible actions.
+
+\textbf{$g_7$ -- Recommendation Generation.} The decision is passed to $g_7$, which produces $\rho_t$: a rationale stating that \texttt{api-gateway-03}'s latency degradation is attributed to CPU saturation on \texttt{orders-db-primary}, that a synchronized standby is available, and that the affected path is business-critical, together with a confidence score $\kappa_t$. Consistent with Section~\ref{subsec:realization}, $g_7$ does not alter $D_t(R_i)$; it only explains it.
+
+This walkthrough illustrates the practical effect of the two distinctions in Section~\ref{subsec:governing-distinctions}: the incident was observed at the API gateway but attributed to, and resolved at, a different resource in its bounded dependency context, and the recommended action was gated by an explicit readiness check rather than following automatically from the root cause alone.
+
+\section{Prototype Implementation}
+\label{sec:implementation}
+
+The CloudGuardian prototype is developed as a simulation-based proof of concept for validating the operational reasoning framework described in Sections~\ref{sec:problem}--\ref{sec:framework}. The prototype does not attempt to reproduce a complete production cloud-management platform. Instead, it provides a controlled environment in which resource-level operational conditions, dependency relationships, recovery constraints, business priorities, and operational policies can be generated and evaluated consistently.
+
+The implementation follows the modular structure defined in the system model. Each reasoning function is implemented as an independently replaceable component, allowing individual modules to be evaluated without changing the overall reasoning workflow. The prototype therefore focuses on demonstrating the feasibility and traceability of the proposed reasoning process rather than optimizing for production-scale deployment.
+
+\subsection{Prototype Architecture}
+\label{subsec:prototype-architecture}
+
+The prototype consists of five major implementation layers: resource-state generation, telemetry processing, dependency and context management, operational reasoning, and recommendation presentation.
+
+The resource-state layer represents the operational state of a target cloud resource using configurable metrics, logs, events, and configuration attributes. These inputs can represent both normal and abnormal operating conditions. The telemetry-processing layer converts these inputs into the structured evidence representation required by the reasoning pipeline.
+
+The dependency and context layer maintains the relationships between the target resource and its relevant neighbouring resources. When an abnormal situation requires additional context, the prototype retrieves the bounded dependency neighbourhood defined by $\mathcal{N}_k(R_i)$ rather than processing the complete resource graph.
+
+The operational reasoning layer implements the seven functions defined in the problem formulation. The final presentation layer exposes the selected operational decision together with the evidence and reasoning factors used to produce it.
+
+\subsection{Resource and Telemetry Simulation}
+\label{subsec:telemetry-simulation}
+
+Because the objective of the prototype is to validate the reasoning process under controlled conditions, resource behaviour is represented using configurable simulation scenarios. Each scenario specifies a target resource, its expected operating behaviour, observed telemetry, dependency relationships, recovery conditions, business criticality, and applicable operational policies.
+
+The simulated telemetry primarily includes CPU utilization, memory
+utilization, latency, error rate, and resource state. Additional
+contextual fields are used for recovery, business-impact, and policy
+evaluation.
+
+Each scenario is constructed to represent a particular operational condition. Normal scenarios provide baseline behaviour, while incident scenarios introduce controlled deviations such as resource saturation, increasing latency, elevated error rates, dependency degradation, or recovery constraints.
+
+This controlled generation enables identical reasoning inputs to be reproduced across multiple experimental runs and avoids dependence on proprietary production telemetry during the proof-of-concept stage.
+
+\subsection{Evidence Extraction Implementation}
+\label{subsec:implementation-evidence}
+
+The evidence extraction component converts the simulated telemetry into the normalized representation required by the situation assessment stage. Numerical signals are normalized to comparable ranges, while event and configuration information is converted into structured attributes.
+
+For continuous operational signals, the prototype maintains both the current observation and relevant historical observations. These values provide the basis for identifying deviations from expected resource behaviour.
+
+The implementation is intentionally separated from the subsequent decision logic. Consequently, the evidence extraction component can be replaced or extended with alternative statistical or machine-learning methods without modifying the downstream reasoning functions.
+
+\subsection{Situation Assessment Implementation}
+\label{subsec:implementation-situation}
+
+The situation assessment component evaluates the normalized evidence against the expected operating profile of the target resource. The prototype maps the resulting operational condition to one of four states:
+
+\begin{equation}
+\Sigma_t(R_i)
+\in
+\{\textsc{Normal},\textsc{Warning},
+\textsc{Degraded},\textsc{Critical}\}.
+\end{equation}
+
+The thresholds and aggregation rules used by the prototype are configurable so that different incident scenarios can be evaluated without modifying the reasoning architecture.
+
+When the resulting state is \textsc{Normal}, the prototype terminates the reasoning workflow and produces a no-action result. For non-normal states, the prototype activates the contextual reasoning stages.
+
+\subsection{Dependency Graph and Context Construction}
+\label{subsec:dependency-implementation}
+
+The dependency layer represents resources and their relationships as a graph
+
+\begin{equation}
+\mathcal{G}=(\mathcal{N},\mathcal{E}),
+\end{equation}
+
+where nodes represent resources and edges represent relevant dependency relationships.
+
+For an abnormal target resource $R_i$, the prototype constructs a bounded neighbourhood using the configured dependency depth $k$. Only resources within this neighbourhood are made available to the root cause inference stage.
+
+The graph representation allows incident scenarios to model relationships such as:
+
+\begin{equation}
+R_{\mathrm{API}}
+\rightarrow
+R_{\mathrm{DB}},
+\end{equation}
+
+where degradation observed at an application resource may be associated with a dependent database resource.
+
+This bounded representation also enables the effect of dependency scope to be evaluated experimentally by varying $k$.
+
+\subsection{Root Cause Inference Implementation}
+\label{subsec:implementation-rca}
+
+The root cause component evaluates abnormal observations in the target resource together with evidence obtained from its bounded dependency neighbourhood. Candidate resources are ranked according to their contribution to the observed operational condition.
+
+For the proof of concept, the implementation uses dependency-aware graph reasoning rather than requiring a large labelled dataset for model training. Candidate scores are derived from the relationship between observed anomalies, dependency structure, and the severity of the associated resource conditions.
+
+The implementation is modular so that alternative graph-based or learned root cause methods can subsequently replace the initial reasoning mechanism without modifying the remainder of CloudGuardian.
+
+\subsection{Recovery Readiness Implementation}
+\label{subsec:implementation-readiness}
+
+The recovery readiness component evaluates whether the conditions required for intervention are currently satisfied. The prototype represents readiness using configurable deterministic checks.
+
+Representative conditions include:
+
+\begin{itemize}
+    \item availability of redundant resources,
+    \item presence of active migrations,
+    \item recovery resource availability,
+    \item operational scheduling restrictions,
+    \item configured recovery prerequisites.
+\end{itemize}
+
+Each condition contributes to the overall readiness assessment according to the configured policy. The resulting readiness value is passed to the decision intelligence component together with the root cause and business impact information.
+
+The deterministic implementation provides reproducible results for identical operational conditions and makes the basis of the readiness assessment directly inspectable.
+
+\subsection{Business Impact Implementation}
+\label{subsec:implementation-impact}
+
+The business impact component associates the affected resource or service with a configured business criticality level. The prototype uses weighted scoring to represent differences in operational importance between resources.
+
+For example, resources supporting critical customer-facing services may receive a higher criticality weight than resources associated with development or low-priority workloads.
+
+The resulting business impact value is treated as decision context rather than as a replacement for technical severity. This allows two resources exhibiting similar technical degradation to produce different operational decisions when their business criticality differs.
+
+\subsection{Decision Intelligence Implementation}
+\label{subsec:implementation-decision}
+
+The decision intelligence component evaluates the available operational actions against the configured organizational policies. Candidate actions that violate policy constraints are removed before the remaining actions are evaluated.
+
+The prototype uses deterministic policy evaluation to ensure that the same operational state and policy configuration produce the same admissible action set. The decision stage therefore remains independent of the natural-language generation component.
+
+Possible prototype actions include resource scaling, restart, continued monitoring, escalation, and preparation for recovery. The available action space is configurable according to the resource type and incident scenario.
+
+\subsection{Recommendation Generation Implementation}
+\label{subsec:implementation-recommendation}
+
+The recommendation component converts the structured decision output into an operator-facing explanation. A large language model may be used at this stage to synthesize the evidence and reasoning factors into a concise natural-language recommendation.
+
+The model receives the selected decision and structured reasoning outputs rather than raw unrestricted telemetry. The generated recommendation includes the selected action, the primary supporting evidence, the inferred root cause, recovery readiness, and business impact.
+
+Importantly, the recommendation-generation component does not modify the action selected by the decision intelligence component. Its role is limited to explanation and presentation, thereby maintaining a separation between operational decision logic and natural-language generation.
+
+\subsection{Prototype Execution Workflow}
+\label{subsec:prototype-workflow}
+
+The complete prototype execution process is summarized below:
+
+\begin{enumerate}
+    \item Select a target cloud resource $R_i$ and load its simulated operational state.
+    \item Normalize the available telemetry and construct the evidence representation.
+    \item Assess the operational situation of the target resource.
+    \item Terminate processing if the resource is classified as \textsc{Normal}.
+    \item Construct the bounded dependency context for non-normal situations.
+    \item Rank probable root cause candidates using dependency-aware reasoning.
+    \item Evaluate recovery readiness using configured operational conditions.
+    \item Estimate the business impact of the affected resource.
+    \item Evaluate candidate actions against organizational policies.
+    \item Select the admissible operational decision.
+    \item Generate an explainable recommendation from the structured decision context.
+\end{enumerate}
+
+The prototype records the intermediate outputs produced by each stage. This enables the complete reasoning trace to be inspected rather than evaluating only the final recommendation.
+
+\subsection{Implementation Scope}
+\label{subsec:implementation-scope}
+
+The prototype is intentionally limited to resource-centric incident decision support. It does not perform unrestricted cloud-wide optimization, autonomous production remediation, or cross-provider resource orchestration. Cloud-provider-specific interfaces may be introduced through interchangeable provider adapters, but the core reasoning functions remain independent of a particular cloud platform.
+
+The implementation therefore serves as a proof of concept for the central research hypothesis: that heterogeneous resource-level technical evidence can be combined with dependency information, recovery readiness, business impact, and operational policies to produce a consistent and explainable incident decision.
+
+\section{Experimental Design}
+
+The experimental evaluation was designed to assess the behavior of CloudGuardian as a bounded, explainable incident decision-support framework under controlled synthetic cloud-resource scenarios. The evaluation focuses on four research questions covering dependency-aware root-cause candidate inference, contextual decision consistency, comparison with simplified decision baselines, and computational overhead. Since the prototype does not interact with live cloud infrastructure, the experiments are intended to establish functional behavior and feasibility rather than production-level incident detection or remediation performance.
+
+\subsection{Research Questions}
+
+The evaluation addresses the following research questions:
+
+\begin{itemize}
+    \item \textbf{RQ1: Dependency Context.} How does the depth of bounded dependency context affect the accuracy of root-cause candidate identification?
+
+    \item \textbf{RQ2: Context-Aware Decision Support.} Does incorporating recovery readiness, business impact, and policy constraints produce the expected decision changes under controlled contextual variations?
+
+    \item \textbf{RQ3: Decision-Support Comparison.} How does the complete CloudGuardian pipeline compare with simplified decision-support baselines on the synthetic incident scenarios?
+
+    \item \textbf{RQ4: Computational Overhead.} How does the computational overhead of the CloudGuardian pipeline vary with the size of the simulated dependency graph?
+\end{itemize}
+
+\subsection{Synthetic Scenario Generation}
+
+The evaluation uses a deterministic simulation environment rather than live cloud infrastructure. The main evaluation contains 500 generated scenarios using random seed 42. The simulator generates resource-level telemetry, dependency relationships, incident conditions, recovery state, business context, and policy constraints.
+
+Unlike the initial prototype, the remediated scenario generator does not use a single fixed topology. It produces three topology shapes: chain, branching, and fan-out configurations. The generated resource graphs contain between 6 and 14 resources. Fault locations are varied across dependency distances from 0 to 4 hops from the target resource.
+
+Telemetry values are generated from normal and incident-specific distributions and are perturbed using seeded Gaussian measurement noise. The contextual variables are also varied, including business criticality, affected-user fraction, transaction importance, SLA severity, standby availability, replication health, migration state, rollback and scaling availability, and action-specific policy constraints.
+
+The main dataset contains 500 scenarios distributed across eight predefined incident families. Of these, 438 scenarios contain a labeled incident cause and 62 represent healthy/no-cause conditions. The labeled cause distances are distributed across 0, 1, 2, 3, and 4 hops. These scenarios are generated for controlled evaluation and are therefore treated as synthetic cases rather than independent real-world incidents.
+
+\subsection{Evaluation Protocol}
+
+The CloudGuardian pipeline processes each scenario using the target resource and a bounded dependency neighborhood. Ground-truth fields maintained by the simulator for evaluation are not passed to the evidence extraction or reasoning stages. The evidence extraction module produces normalized target and neighborhood observations, including telemetry-derived states, effective resource states, dependency distance, incident relationships, and recovery information. These observations are then consumed by the situation assessment and root-cause candidate inference stages.
+
+For root-cause evaluation, the labeled cause is used only by the evaluation procedure after the pipeline has produced its ranked candidates. For decision evaluation, expected actions are specified independently from the observed pipeline output. Policy compliance is also checked independently from the input policy and recovery constraints rather than from the decision module's own rejected-action list.
+
+The experiments use the same predefined scenario protocol for the main RQ1 and RQ2 evaluation. RQ3 uses a separate deterministic seed (1,000,045) to produce a separate 500-scenario evaluation set. Because both datasets are generated from the same simulator and incident-family definitions, this separation is treated as a seed-separated synthetic evaluation rather than an independent external test set.
+
+\subsection{RQ1: Dependency Context Evaluation}
+
+RQ1 evaluates whether bounded dependency context improves root-cause candidate identification. The CloudGuardian pipeline is evaluated with dependency depths of $k=0$, $k=1$, and $k=2$.
+
+For each setting, the system produces a ranked list of candidate resources. Top-1 accuracy measures whether the labeled cause is ranked first, while Top-3 accuracy measures whether it appears within the three highest-ranked candidates. Scenarios whose labeled cause lies outside the selected dependency neighborhood remain in the evaluation denominator and are counted as misses. Healthy scenarios are evaluated separately using false-attribution rate.
+
+The number of resources examined and pipeline latency are also recorded to characterize the trade-off between dependency context and computational cost. Results are additionally stratified by the actual cause distance to distinguish improvements caused by greater contextual coverage from improvements in candidate ranking.
+
+\subsection{RQ2: Contextual Decision Evaluation}
+
+RQ2 evaluates the effect of operational context on the selected action. Six controlled cases are used, with expected actions specified before pipeline execution.
+
+The baseline case represents a high-impact incident for which failover is safe and available. Individual contextual variations then modify one operational condition at a time, including standby unavailability, low business impact, failover restriction, unhealthy replication, and active migration. The expected action for each case is independently specified as part of the experimental protocol.
+
+The primary measures are expected-action agreement and independently evaluated policy violations. This experiment is intentionally treated as a controlled functional consistency test rather than a population-level estimate of decision accuracy.
+
+\subsection{RQ3: Comparison with Decision Baselines}
+
+RQ3 compares CloudGuardian with simplified decision-support approaches using a separate synthetic scenario set generated with seed 1,000,045.
+
+The comparison includes the complete CloudGuardian pipeline, a fixed-rule baseline, and an anomaly-only baseline. The fixed-rule baseline uses a simplified resource-level rule for generating operational decisions, whereas the anomaly-only baseline is evaluated on incident-presence detection because it does not produce an operational recovery action.
+
+For CloudGuardian and the fixed-rule baseline, agreement with the simulator's independently implemented synthetic action rubric is measured together with an independently computed policy-violation rate. Per-family results are also reported to expose variation across the predefined incident families.
+
+These measurements are interpreted as simulator-specific conformance results. They are not treated as evidence of superiority over production AIOps systems or as estimates of real-world incident decision accuracy.
+
+\subsection{RQ4: Computational Overhead Evaluation}
+
+RQ4 evaluates the computational overhead of the prototype as the simulated dependency graph increases in size. Graph sizes of 10, 25, 50, 100, 250, and 500 resources are evaluated.
+
+For each graph size, five warm-up executions are excluded followed by 30 measured repetitions. Two timing scopes are reported separately. The bounded-neighborhood measurement evaluates dependency traversal using a prebuilt graph, while the full-pipeline measurement includes graph construction and the subsequent CloudGuardian reasoning pipeline.
+
+Mean, standard deviation, median (p50), and tail latency (p95) are reported. The experiments were executed locally on Windows 11 using Python 3.14.5, and the processor and software environment are recorded for reproducibility.
+
+The timing results are interpreted as measurements of local prototype computational overhead. They are not used to claim production cloud scalability, service-level latency, or performance on AWS, Azure, or other cloud platforms.
+
+\subsection{Reproducibility and Evaluation Integrity}
+
+All experiments use deterministic random seeds and are executed through the unified experiment runner. The implementation is accompanied by automated tests covering the principal pipeline functions and selected invariants. The final validation run completed with 25 passing tests, followed by successful execution of the RQ1--RQ4 experiments.
+
+The evaluation deliberately distinguishes implementation verification from empirical validation. The synthetic scenario labels and expected actions are simulator-authored and therefore do not constitute independent expert annotations or real incident ground truth. Consequently, the reported results are interpreted as evidence of controlled prototype behavior and feasibility within the defined simulation environment rather than as evidence of generalization to operational cloud incidents.
+
+\section{Results and Discussion}
+
+The evaluation demonstrates that CloudGuardian can execute the proposed bounded, explainable decision-support pipeline consistently across the defined synthetic scenarios. The results are organized according to RQ1--RQ4 and are interpreted in the context of the simulation-based evaluation protocol described in Section~\ref{sec:experimental_design}. The results demonstrate controlled prototype behavior rather than validated performance on real-world cloud incidents.
+
+\subsection{RQ1: Effect of Dependency Context on Root-Cause Candidate Identification}
+
+RQ1 evaluates the effect of increasing the bounded dependency context on root-cause candidate identification. The results are summarized in Table~\ref{tab:rq1_results}.
+
+\begin{table}[htbp]
+\centering
+\caption{Effect of dependency context on root-cause candidate identification.}
+\label{tab:rq1_results}
+\begin{tabular}{c c c c c}
+\hline
+$k$ & Top-1 & 95\% CI & Top-3 & Mean Resources \\
+\hline
+0 & 0.142 & 0.112--0.177 & 0.142 & 1.000 \\
+1 & 0.614 & 0.568--0.659 & 0.614 & 4.492 \\
+2 & 0.742 & 0.699--0.781 & 0.742 & 6.282 \\
+\hline
+\end{tabular}
+\end{table}
+
+For $k=0$, the system achieves a Top-1 accuracy of 14.2\%, indicating that target-resource evidence alone provides limited information for identifying causes that may originate elsewhere in the dependency structure. Increasing the context to one hop increases Top-1 accuracy to 61.4\%. At two hops, the accuracy increases further to 74.2\%. The corresponding nominal Wilson intervals are 0.112--0.177, 0.568--0.659, and 0.699--0.781, respectively.
+
+The results therefore demonstrate a clear dependency-context effect within the simulated environment. The cause-distance analysis provides an important qualification: $k=1$ identifies labeled causes at distances 0--1, whereas $k=2$ identifies causes at distances 0--2. Causes outside the selected neighborhood remain misses. Thus, the observed improvement is consistent with the bounded-context design rather than evidence of unrestricted root-cause inference.
+
+The number of examined resources also increases from 1.0 at $k=0$ to 4.492 at $k=1$ and 6.282 at $k=2$. This illustrates the principal trade-off of bounded dependency reasoning: additional contextual information improves candidate coverage while increasing the amount of resource state examined. The evaluation does not establish that $k=2$ is optimal for real cloud environments; it only demonstrates the behavior of the implemented bounded-context mechanism under the generated scenarios.
+
+\subsection{RQ2: Context-Aware Decision Consistency}
+
+RQ2 evaluates whether controlled changes in recovery and business context lead to the expected operational decisions. Six predefined cases were evaluated, as shown in Table~\ref{tab:rq2_results}.
+
+\begin{table}[htbp]
+\centering
+\caption{Controlled contextual decision evaluation.}
+\label{tab:rq2_results}
+\begin{tabular}{l c c c}
+\hline
+Case & Expected & Observed & Policy Violation \\
+\hline
+Baseline, safe failover & FAILOVER & FAILOVER & No \\
+Standby unavailable & SCALE & SCALE & No \\
+Low impact & MONITOR & MONITOR & No \\
+Failover forbidden & SCALE & SCALE & No \\
+Replication unhealthy & SCALE & SCALE & No \\
+Migration active & SCALE & SCALE & No \\
+\hline
+\end{tabular}
+\end{table}
+
+CloudGuardian matched the independently specified expected action in all six cases, producing an agreement of 6/6 with zero independently detected policy violations. In particular, changing a single contextual constraint, such as standby availability or replication health, caused the selected action to change from failover to a safer alternative. Similarly, reducing business impact changed the decision from an intervention-oriented action to monitoring.
+
+These results demonstrate that the decision stage is sensitive to the contextual variables explicitly modeled by the framework. They also confirm that policy restrictions are applied independently of the decision module's internal rejected-action list.
+
+However, this experiment contains only six controlled cases and therefore should be interpreted as a functional consistency test rather than a statistical estimate of decision accuracy. The expected actions are authored as part of the synthetic evaluation protocol and are not derived from expert annotations or real operational incidents.
+
+\subsection{RQ3: Comparison with Simplified Decision Baselines}
+
+RQ3 compares CloudGuardian with simplified decision-support approaches on a separate 500-scenario evaluation set generated using a different deterministic seed. The results are presented in Table~\ref{tab:rq3_results}.
+
+\begin{table}[htbp]
+\centering
+\caption{Synthetic evaluation comparison with simplified baselines.}
+\label{tab:rq3_results}
+\begin{tabular}{l c c c}
+\hline
+Method & Agreement & 95\% CI & Policy Violation \\
+\hline
+CloudGuardian & 0.762 & 0.723--0.797 & 0.000 \\
+Fixed-rule & 0.098 & 0.075--0.127 & 0.084 \\
+Anomaly-only & 1.000 & 0.992--1.000 & N/A \\
+\hline
+\end{tabular}
+\end{table}
+
+CloudGuardian achieved 76.2\% agreement with the simulator's synthetic action rubric, corresponding to 381 of 500 scenarios. The fixed-rule baseline achieved 9.8\% agreement, corresponding to 49 scenarios, and exhibited an independently measured policy-violation rate of 8.4\%. CloudGuardian produced no independently detected policy violations in this evaluation.
+
+The anomaly-only baseline achieved 100\% incident-presence detection accuracy. This result should not be interpreted as evidence of general anomaly-detection accuracy because incident presence in the simulator is deliberately associated with abnormal target telemetry. Furthermore, the anomaly-only baseline does not produce an operational recovery action and is therefore not directly comparable with CloudGuardian on action selection.
+
+The higher agreement obtained by CloudGuardian indicates that the complete pipeline is more aligned with the simulator's operational decision rubric than the implemented fixed-rule baseline. Nevertheless, this comparison does not establish superiority over production AIOps or cloud incident-management systems. The action rubric and all scenario families originate from the same simulator, and the separate RQ3 dataset uses the same generator and family definitions with a different seed. Consequently, the result should be interpreted as synthetic-oracle conformance rather than independently validated decision accuracy.
+
+Per-family analysis further provides insight into variation across the predefined incident types. These results are used to identify cases in which the deterministic decision rules are sensitive to the particular combination of dependency state, recovery readiness, business impact, and policy constraints.
+
+\subsection{RQ4: Computational Overhead}
+
+RQ4 evaluates the computational overhead of the prototype as the number of resources in the simulated dependency graph increases. Graph sizes of 10, 25, 50, 100, 250, and 500 resources were evaluated using five warm-up executions followed by 30 measured repetitions.
+
+At 500 resources, bounded-neighborhood traversal required a mean of 0.0112~ms, with a standard deviation of 0.0034~ms, a median of 0.0108~ms, and a 95th-percentile latency of 0.0154~ms. The complete local pipeline, including graph construction, required a mean of 3.982~ms, with a standard deviation of 0.450~ms, a median of 3.875~ms, and a 95th-percentile latency of 5.094~ms.
+
+\begin{table}[htbp]
+\centering
+\caption{Local computational overhead at 500 simulated resources.}
+\label{tab:rq4_results}
+\begin{tabular}{l c c c c}
+\hline
+Measurement & Mean (ms) & SD (ms) & p50 (ms) & p95 (ms) \\
+\hline
+Bounded traversal & 0.0112 & 0.0034 & 0.0108 & 0.0154 \\
+Full pipeline & 3.982 & 0.450 & 3.875 & 5.094 \\
+\hline
+\end{tabular}
+\end{table}
+
+The difference between bounded traversal and full-pipeline timing highlights the contribution of the complete simulation and reasoning pipeline relative to graph-neighborhood traversal alone. The measurements also show that the implemented prototype remains computationally lightweight under the evaluated local graph sizes.
+
+These results are strictly measurements of local simulation execution. They do not establish production scalability, cloud-service latency, infrastructure cost, or performance under concurrent workloads. The experiments were executed on a single Windows 11 environment using Python 3.14.5, and therefore hardware- and implementation-specific effects should be considered when interpreting the absolute timing values.
+
+\subsection{Overall Discussion}
+
+Across the four research questions, the experiments demonstrate the intended qualitative behavior of the CloudGuardian architecture. First, increasing bounded dependency context improves the availability of relevant root-cause candidates in the synthetic scenarios. Second, explicit recovery, business, and policy context can alter the selected decision in controlled cases. Third, the complete pipeline exhibits higher agreement with the simulator's synthetic action rubric than the implemented fixed-rule baseline while maintaining zero independently detected policy violations in the evaluated set. Finally, the prototype introduces measurable but small local computational overhead for the evaluated graph sizes.
+
+The results also clarify the distinction between architectural feasibility and empirical validation. The experiments use simulator-generated observations, causes, and decision rubrics. Although the remediated evaluation introduces topology variation, measurement noise, contextual variation, seed separation, independent policy checking, and per-distance analysis, the scenarios remain generated from the same simulator and predefined incident-family definitions. Consequently, the results should not be interpreted as evidence that CloudGuardian achieves a particular level of accuracy on real cloud incidents.
+
+The principal contribution supported by these experiments is therefore the demonstration of a deterministic, bounded, and explainable operational decision-support pipeline whose outputs respond systematically to dependency context and operational constraints. Validation against externally authored incidents, expert annotations, or production telemetry remains necessary before claims concerning real-world accuracy, causal inference, generalization, or production-scale performance can be made.
+
+\section{Limitations}
+
+Although the experimental results demonstrate the feasibility and controlled behavior of the proposed CloudGuardian framework, several limitations constrain the interpretation and generalizability of the findings.
+
+\subsection{Synthetic Evaluation Environment}
+
+The primary limitation is that the evaluation is based on a simulation environment rather than real cloud infrastructure or production incident data. The 500 scenarios include variations in topology, resource count, fault location, telemetry noise, business context, recovery state, and policy constraints; however, the scenarios are still generated from the same simulator and eight predefined incident-family definitions. Consequently, the evaluation does not represent 500 independent real-world incidents. The reported performance measures should therefore be interpreted as simulator-specific observations rather than estimates of performance on operational cloud workloads.
+
+\subsection{Synthetic Ground Truth and Decision Rubrics}
+
+The root-cause labels and expected operational actions are generated or specified within the experimental framework. In particular, the RQ3 action comparison evaluates agreement with a synthetic action rubric rather than expert-annotated incident decisions. Although the expected actions are separated from the observed decision output and policy compliance is independently checked, the evaluation remains dependent on assumptions encoded by the simulator. The reported decision agreement therefore cannot be interpreted as expert-validated decision accuracy.
+
+\subsection{Limited Baseline Comparison}
+
+The baseline evaluation includes simplified decision-support approaches, including a fixed-rule baseline and an anomaly-only baseline. These baselines provide useful controlled comparisons but do not constitute an exhaustive comparison with state-of-the-art AIOps, cloud observability, incident-management, or automated remediation systems. In particular, the anomaly-only baseline produces incident-presence predictions rather than operational recovery actions. Consequently, the RQ3 comparison should not be interpreted as evidence that CloudGuardian outperforms existing production or research systems.
+
+\subsection{Root-Cause Inference Scope}
+
+The root-cause component performs dependency-aware candidate ranking using bounded graph context and resource-level stress indicators. It should therefore be interpreted as root-cause candidate inference rather than formal causal inference. The current evaluation does not establish causal relationships between cloud resources, nor does it validate the inferred candidates against independently annotated production incidents.
+
+Furthermore, the bounded context introduces an explicit coverage limitation. A resource located outside the selected dependency depth cannot be identified by the corresponding evaluation configuration. Increasing the context depth can improve candidate coverage but also increases the amount of resource state examined.
+
+\subsection{Decision Model Scope}
+
+The decision module uses deterministic rules, readiness factors, business-impact scores, and policy constraints. This provides inspectability and reproducibility but limits the framework's ability to represent complex organizational policies, uncertain operational states, or previously unseen recovery strategies. The current prototype also focuses on a defined set of actions such as monitoring, restarting, scaling, rollback, failover, and escalation.
+
+The readiness model is primarily demonstrated through recovery and failover-related conditions. A more general readiness model covering heterogeneous recovery mechanisms and provider-specific operational constraints would require additional validation.
+
+\subsection{Limited Telemetry and Temporal Modeling}
+
+The current prototype primarily evaluates structured resource telemetry and contextual state. Although the evidence layer supports target logs and events, the generated evaluation scenarios do not provide rich log/event streams requiring semantic parsing or temporal correlation. Request rate is also not a primary input to the current situation assessment.
+
+Consequently, the evaluation does not establish performance under complex temporal incidents, correlated telemetry streams, delayed observations, missing telemetry, or evolving multi-stage failures. These conditions are important characteristics of real cloud incidents and require dedicated evaluation.
+
+\subsection{Computational Evaluation Scope}
+
+The computational measurements in RQ4 were obtained from local execution of the simulation prototype. Although the experiment evaluates multiple graph sizes and uses warm-up runs and repeated measurements, it does not represent a production cloud deployment. The measured latency is therefore dependent on the implementation language, runtime, hardware, graph representation, and local execution environment.
+
+The results should not be interpreted as evidence of production-scale performance, cloud-service latency, infrastructure cost, or scalability under concurrent workloads.
+
+\subsection{External Validity}
+
+The most significant remaining limitation is external validity. The current evaluation does not include externally authored incident datasets, expert annotations, or production telemetry from AWS, Azure, or other cloud environments. Provider-specific APIs and autonomous remediation are also outside the scope of the prototype.
+
+As a result, the current study establishes the feasibility and controlled behavior of the proposed decision-support architecture but does not establish real-world incident accuracy, generalization across organizations, causal inference, or operational safety.
+
+These limitations motivate future evaluation using independently collected or expert-annotated incidents, broader dependency structures, richer temporal telemetry, heterogeneous cloud environments, stronger decision-capable baselines, and controlled production-like workloads.
+
+\section{Future Work}
+
+Several directions can extend CloudGuardian beyond the current simulation-based prototype and strengthen its empirical and operational validation.
+
+\subsection{Evaluation with Real and Expert-Annotated Incidents}
+
+The most immediate direction is to evaluate CloudGuardian using independently collected cloud incident data and expert-annotated cases. Such a dataset would allow root-cause candidates and recommended actions to be evaluated against incident records or expert judgments rather than simulator-authored labels. Multiple independent reviewers could be used to assess root-cause plausibility, decision appropriateness, and explanation quality. This would provide stronger evidence for real-world generalization and reduce dependence on synthetic evaluation rubrics.
+
+\subsection{Broader Dependency and Failure Modeling}
+
+Future experiments can incorporate more heterogeneous dependency structures, including deeper graphs, fan-in and fan-out relationships, cyclic or partially observable dependencies, and larger resource populations. Additional failure modes such as cascading failures, correlated resource degradation, intermittent faults, and simultaneous multi-resource failures can be introduced to evaluate the robustness of bounded dependency reasoning under more complex incident conditions.
+
+\subsection{Richer Temporal and Multimodal Evidence}
+
+The current prototype primarily reasons over structured resource-level observations. Future versions can incorporate time-series telemetry, logs, events, traces, configuration changes, and deployment histories as temporally aligned evidence. Temporal correlation could allow the framework to distinguish persistent degradation from transient anomalies and identify event sequences that precede an incident. This would also enable evaluation of incidents in which no single instantaneous metric is sufficient to explain the observed behavior.
+
+\subsection{Enhanced Decision and Readiness Modeling}
+
+The current deterministic decision layer can be extended to represent richer organizational policies, action-specific readiness conditions, recovery objectives, and operational risk constraints. Rather than using a single generic readiness score, future implementations can maintain action-specific readiness models for failover, rollback, restart, scaling, and other recovery strategies. This could allow the decision layer to reason explicitly about trade-offs among recovery time, business impact, operational risk, and resource availability.
+
+\subsection{Provider-Specific Cloud Adapters}
+
+Although CloudGuardian is designed as a vendor-neutral reasoning framework, future work can introduce provider-specific adapters for platforms such as AWS, Microsoft Azure, and other cloud environments. These adapters would translate provider telemetry, resource identifiers, dependency information, health signals, and recovery capabilities into the framework's common internal representation. Such an architecture would allow the reasoning layer to remain provider-independent while enabling evaluation using realistic cloud-resource states.
+
+\subsection{Human-in-the-Loop and Explanation Evaluation}
+
+Future versions can evaluate the recommendation layer with cloud operators or experienced practitioners. Human-in-the-loop studies could measure whether the explanations improve incident triage time, decision confidence, and understanding of the evidence behind a recommendation. Explanation evaluation could also examine whether the presented evidence, candidate causes, readiness factors, and policy constraints are sufficient for an operator to independently verify the recommendation.
+
+\subsection{Stronger Baseline and Ablation Studies}
+
+Further empirical evaluation should include stronger decision-capable baselines and systematic ablation studies. Individual components such as dependency context, readiness assessment, business impact, policy constraints, and evidence integration can be removed independently to quantify their contribution to the final decision. Comparisons with more representative incident-management and AIOps approaches would provide a stronger basis for assessing the practical value of the proposed framework.
+
+\subsection{Scalability and Production-Oriented Evaluation}
+
+The current computational evaluation is limited to local simulation. Future work can evaluate the framework under larger dependency graphs, concurrent incident streams, realistic telemetry volumes, and distributed execution. Measurements can include throughput, tail latency, memory consumption, and resource cost under controlled workloads. This would help determine whether the bounded reasoning approach remains computationally practical as the number of monitored resources and concurrent incidents increases.
+
+\subsection{Safe and Controlled Automated Remediation}
+
+The current prototype intentionally stops at decision support and recommendation. A future extension could investigate controlled remediation in which the framework first generates an auditable recommendation and then executes an action only when explicit organizational policies and safety constraints are satisfied. Such a system should incorporate approval gates, rollback mechanisms, action logging, and fail-safe behavior before autonomous remediation is considered.
+
+Overall, future work will focus on moving CloudGuardian from a controlled synthetic demonstrator toward independently validated, provider-integrated, human-evaluated, and eventually production-oriented cloud incident decision support while preserving its bounded, explainable, and policy-aware reasoning structure.
+
+\section{Conclusion}
+
+This work presented CloudGuardian, a vendor-neutral framework for explainable cloud incident decision support that combines evidence extraction, situation assessment, bounded dependency-aware root-cause candidate inference, recovery readiness, business impact, policy constraints, and recommendation generation into a modular reasoning pipeline. Unlike approaches that focus on isolated anomaly detection, root-cause analysis, or automated remediation, the proposed framework focuses on supporting the operational decision that follows from heterogeneous technical and contextual evidence.
+
+A deterministic simulation-based prototype was implemented to evaluate the feasibility and behavior of the proposed framework. The remediated evaluation incorporated varied dependency topologies, resource counts, fault locations, telemetry noise, recovery conditions, business context, and policy constraints. The results showed that increasing bounded dependency context improved root-cause candidate identification within the synthetic evaluation environment, while controlled contextual changes produced corresponding changes in the selected operational action. The prototype also maintained independently checked policy compliance across the evaluated decision cases and exhibited low local computational overhead under the tested graph sizes.
+
+The results demonstrate the feasibility of combining bounded dependency reasoning with recovery readiness, business impact, and policy-aware decision support in a single inspectable pipeline. The modular structure also allows individual reasoning stages to be evaluated and extended independently, while the recommendation layer remains separated from the decision-selection logic.
+
+However, the current study does not establish real-world incident accuracy, causal inference, superiority over production AIOps systems, or production-scale scalability. The evaluation scenarios, root-cause labels, and decision rubrics remain simulator-authored, and the separate-seed evaluation uses the same underlying scenario-generation framework. Consequently, the experimental findings should be interpreted as evidence of controlled prototype behavior rather than externally validated cloud incident performance.
+
+Overall, CloudGuardian provides a foundation for bounded, explainable, and policy-aware cloud incident decision support. Future validation using independently authored or expert-annotated incidents, richer temporal telemetry, broader dependency structures, stronger decision-capable baselines, and provider-integrated cloud environments can determine the extent to which the proposed framework generalizes beyond the current simulation setting.
+
+
+\begin{thebibliography}{99}
+
+\bibitem{cheng2023aiops}
+Y. Cheng et al.,
+``Artificial Intelligence for IT Operations: A Survey,''
+\textit{IEEE Access}, 2023.
+
+\bibitem{donut}
+H. Xu et al.,
+``Donut: Unsupervised Anomaly Detection via Variational Auto-Encoder for Seasonal KPIs in Web Applications,''
+in \textit{Proceedings of the Web Conference}, 2018.
+
+\bibitem{srcnn}
+S. Su et al.,
+``Deep Learning for Cloud Anomaly Detection,''
+2020.
+
+\bibitem{microrca}
+Y. Wu et al.,
+``MicroRCA: Root Cause Localization of Microservice Systems,''
+in \textit{Proceedings of the IEEE International Conference on Web Services}, 2020.
+
+\bibitem{budhathoki2022causal}
+K. Budhathoki et al.,
+``Causal Inference for Root Cause Analysis in Complex Systems,''
+2022.
+
+\bibitem{narya}
+M. Gunawi et al.,
+``Narya: Predictive and Automated Cloud Incident Management,''
+in \textit{Proceedings of the USENIX Symposium on Networked Systems Design and Implementation}, 2020.
+
+\bibitem{ahmed2023recommending}
+T. Ahmed et al.,
+``Recommending Actions for Cloud Incident Management Using Large Language Models,''
+2023.
+
+\bibitem{zhang2023gpt4rca}
+Y. Zhang et al.,
+``GPT-4 for Root Cause Analysis in Cloud Systems,''
+2023.
+
+\bibitem{rcacopilot}
+A. Chen et al.,
+``RCA-Copilot: Large Language Model Assisted Root Cause Analysis for Cloud Systems,''
+2024.
+
+\bibitem{rcagent2024}
+X. Liu et al.,
+``RCAgent: An Autonomous Agent for Root Cause Analysis in Cloud Systems,''
+2024.
+
+\end{thebibliography}
+
+\bibliographystyle{IEEEtran}
+
+\end{document}

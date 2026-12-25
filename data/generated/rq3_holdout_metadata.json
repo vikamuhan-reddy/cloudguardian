@@ -1,0 +1,26 @@
+{
+  "cause_depth_distribution": {
+    "0": 62,
+    "1": 216,
+    "2": 68,
+    "3": 53,
+    "4": 39
+  },
+  "count": 500,
+  "families": [
+    "database_overload",
+    "dependency_failure",
+    "healthy",
+    "low_criticality",
+    "multiple_candidate_causes",
+    "policy_restriction",
+    "standby_unavailable",
+    "target_failure"
+  ],
+  "seed": 1000045,
+  "topology_shape_distribution": {
+    "branching": 185,
+    "chain": 162,
+    "fanout": 153
+  }
+}

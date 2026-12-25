@@ -1,0 +1,50 @@
+[
+  {
+    "method":"Fixed-rule",
+    "oracle_conformance_rate":0.098,
+    "wilson_95_lower":0.0749239189,
+    "wilson_95_upper":0.1272060509,
+    "independently_checked_policy_violation_rate":0.084,
+    "scenario_count":500,
+    "evaluation_seed":1000045,
+    "metric_interpretation":"agreement with synthetic scenario rubric; not external accuracy",
+    "detection_accuracy":null,
+    "detection_wilson_95_lower":null,
+    "detection_wilson_95_upper":null,
+    "detection_precision":null,
+    "detection_recall":null,
+    "detection_specificity":null
+  },
+  {
+    "method":"CloudGuardian",
+    "oracle_conformance_rate":0.824,
+    "wilson_95_lower":0.7881858287,
+    "wilson_95_upper":0.8548735987,
+    "independently_checked_policy_violation_rate":0.0,
+    "scenario_count":500,
+    "evaluation_seed":1000045,
+    "metric_interpretation":"agreement with synthetic scenario rubric; not external accuracy",
+    "detection_accuracy":null,
+    "detection_wilson_95_lower":null,
+    "detection_wilson_95_upper":null,
+    "detection_precision":null,
+    "detection_recall":null,
+    "detection_specificity":null
+  },
+  {
+    "method":"Anomaly-only",
+    "oracle_conformance_rate":null,
+    "wilson_95_lower":null,
+    "wilson_95_upper":null,
+    "independently_checked_policy_violation_rate":null,
+    "scenario_count":500,
+    "evaluation_seed":1000045,
+    "metric_interpretation":"incident-presence detection against independent cause-existence label",
+    "detection_accuracy":1.0,
+    "detection_wilson_95_lower":0.9923756595,
+    "detection_wilson_95_upper":1.0,
+    "detection_precision":1.0,
+    "detection_recall":1.0,
+    "detection_specificity":1.0
+  }
+]

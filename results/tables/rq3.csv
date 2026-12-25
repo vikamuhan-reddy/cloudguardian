@@ -1,0 +1,4 @@
+method,oracle_conformance_rate,wilson_95_lower,wilson_95_upper,independently_checked_policy_violation_rate,scenario_count,evaluation_seed,metric_interpretation,detection_accuracy,detection_wilson_95_lower,detection_wilson_95_upper,detection_precision,detection_recall,detection_specificity
+Fixed-rule,0.098,0.07492391886460623,0.12720605086648182,0.084,500,1000045,agreement with synthetic scenario rubric; not external accuracy,,,,,,
+CloudGuardian,0.824,0.78818582871064,0.854873598670274,0.0,500,1000045,agreement with synthetic scenario rubric; not external accuracy,,,,,,
+Anomaly-only,,,,,500,1000045,incident-presence detection against independent cause-existence label,1.0,0.9923756595384479,1.0,1.0,1.0,1.0
