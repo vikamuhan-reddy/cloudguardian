@@ -9,7 +9,7 @@
     "false_attribution_rate":0.8584474886,
     "healthy_false_attribution_rate":0.0,
     "mean_resources_examined":1.0,
-    "mean_decision_latency_ms":0.1270955991,
+    "mean_decision_latency_ms":0.1595013997,
     "labeled_incident_scenarios":438,
     "top1_wilson_95_lower":0.1120163392,
     "top1_wilson_95_upper":0.1773215132
@@ -24,7 +24,7 @@
     "false_attribution_rate":0.0,
     "healthy_false_attribution_rate":null,
     "mean_resources_examined":1.0,
-    "mean_decision_latency_ms":0.1299612951,
+    "mean_decision_latency_ms":0.1671193581,
     "labeled_incident_scenarios":62,
     "top1_wilson_95_lower":0.9416559279,
     "top1_wilson_95_upper":1.0
@@ -39,7 +39,7 @@
     "false_attribution_rate":1.0,
     "healthy_false_attribution_rate":null,
     "mean_resources_examined":1.0,
-    "mean_decision_latency_ms":0.1291512067,
+    "mean_decision_latency_ms":0.1617545886,
     "labeled_incident_scenarios":207,
     "top1_wilson_95_lower":0.0,
     "top1_wilson_95_upper":0.0182196559
@@ -54,7 +54,7 @@
     "false_attribution_rate":1.0,
     "healthy_false_attribution_rate":null,
     "mean_resources_examined":1.0,
-    "mean_decision_latency_ms":0.1196678485,
+    "mean_decision_latency_ms":0.1553053548,
     "labeled_incident_scenarios":56,
     "top1_wilson_95_lower":6.938893904e-18,
     "top1_wilson_95_upper":0.0641939367
@@ -69,7 +69,7 @@
     "false_attribution_rate":1.0,
     "healthy_false_attribution_rate":null,
     "mean_resources_examined":1.0,
-    "mean_decision_latency_ms":0.1291310312,
+    "mean_decision_latency_ms":0.1606327624,
     "labeled_incident_scenarios":58,
     "top1_wilson_95_lower":0.0,
     "top1_wilson_95_upper":0.0621178558
@@ -84,7 +84,7 @@
     "false_attribution_rate":1.0,
     "healthy_false_attribution_rate":null,
     "mean_resources_examined":1.0,
-    "mean_decision_latency_ms":0.1232781776,
+    "mean_decision_latency_ms":0.1521854513,
     "labeled_incident_scenarios":55,
     "top1_wilson_95_lower":0.0,
     "top1_wilson_95_upper":0.0652849011
@@ -99,7 +99,7 @@
     "false_attribution_rate":0.3858447489,
     "healthy_false_attribution_rate":0.0,
     "mean_resources_examined":4.492,
-    "mean_decision_latency_ms":0.1478814001,
+    "mean_decision_latency_ms":0.1594576002,
     "labeled_incident_scenarios":438,
     "top1_wilson_95_lower":0.5677619068,
     "top1_wilson_95_upper":0.6585636179
@@ -114,7 +114,7 @@
     "false_attribution_rate":0.0,
     "healthy_false_attribution_rate":null,
     "mean_resources_examined":5.1129032258,
-    "mean_decision_latency_ms":0.1534467738,
+    "mean_decision_latency_ms":0.1697774175,
     "labeled_incident_scenarios":62,
     "top1_wilson_95_lower":0.9416559279,
     "top1_wilson_95_upper":1.0
@@ -129,7 +129,7 @@
     "false_attribution_rate":0.0,
     "healthy_false_attribution_rate":null,
     "mean_resources_examined":5.9323671498,
-    "mean_decision_latency_ms":0.1562376833,
+    "mean_decision_latency_ms":0.1705927563,
     "labeled_incident_scenarios":207,
     "top1_wilson_95_lower":0.9817803441,
     "top1_wilson_95_upper":1.0
@@ -144,7 +144,7 @@
     "false_attribution_rate":1.0,
     "healthy_false_attribution_rate":null,
     "mean_resources_examined":2.4821428571,
-    "mean_decision_latency_ms":0.1327767843,
+    "mean_decision_latency_ms":0.1429142836,
     "labeled_incident_scenarios":56,
     "top1_wilson_95_lower":6.938893904e-18,
     "top1_wilson_95_upper":0.0641939367
@@ -159,7 +159,7 @@
     "false_attribution_rate":1.0,
     "healthy_false_attribution_rate":null,
     "mean_resources_examined":2.6379310345,
-    "mean_decision_latency_ms":0.1397275864,
+    "mean_decision_latency_ms":0.1501948272,
     "labeled_incident_scenarios":58,
     "top1_wilson_95_lower":0.0,
     "top1_wilson_95_upper":0.0621178558
@@ -174,7 +174,7 @@
     "false_attribution_rate":1.0,
     "healthy_false_attribution_rate":null,
     "mean_resources_examined":2.2909090909,
-    "mean_decision_latency_ms":0.1353236339,
+    "mean_decision_latency_ms":0.1401363639,
     "labeled_incident_scenarios":55,
     "top1_wilson_95_lower":0.0,
     "top1_wilson_95_upper":0.0652849011
@@ -189,7 +189,7 @@
     "false_attribution_rate":0.2579908676,
     "healthy_false_attribution_rate":0.0,
     "mean_resources_examined":6.282,
-    "mean_decision_latency_ms":0.1580745991,
+    "mean_decision_latency_ms":0.2339592016,
     "labeled_incident_scenarios":438,
     "top1_wilson_95_lower":0.6990544512,
     "top1_wilson_95_upper":0.7807556612
@@ -204,7 +204,7 @@
     "false_attribution_rate":0.0,
     "healthy_false_attribution_rate":null,
     "mean_resources_examined":7.3225806452,
-    "mean_decision_latency_ms":0.1754580674,
+    "mean_decision_latency_ms":0.2475887069,
     "labeled_incident_scenarios":62,
     "top1_wilson_95_lower":0.9416559279,
     "top1_wilson_95_upper":1.0
@@ -219,7 +219,7 @@
     "false_attribution_rate":0.0,
     "healthy_false_attribution_rate":null,
     "mean_resources_examined":7.7874396135,
-    "mean_decision_latency_ms":0.165910144,
+    "mean_decision_latency_ms":0.2441231897,
     "labeled_incident_scenarios":207,
     "top1_wilson_95_lower":0.9817803441,
     "top1_wilson_95_upper":1.0
@@ -234,7 +234,7 @@
     "false_attribution_rate":0.0,
     "healthy_false_attribution_rate":null,
     "mean_resources_examined":4.2321428571,
-    "mean_decision_latency_ms":0.1455982128,
+    "mean_decision_latency_ms":0.2259892894,
     "labeled_incident_scenarios":56,
     "top1_wilson_95_lower":0.9358060633,
     "top1_wilson_95_upper":1.0
@@ -249,7 +249,7 @@
     "false_attribution_rate":1.0,
     "healthy_false_attribution_rate":null,
     "mean_resources_examined":4.3620689655,
-    "mean_decision_latency_ms":0.1496189597,
+    "mean_decision_latency_ms":0.2224879331,
     "labeled_incident_scenarios":58,
     "top1_wilson_95_lower":0.0,
     "top1_wilson_95_upper":0.0621178558
@@ -264,7 +264,7 @@
     "false_attribution_rate":1.0,
     "healthy_false_attribution_rate":null,
     "mean_resources_examined":3.7272727273,
-    "mean_decision_latency_ms":0.1398581789,
+    "mean_decision_latency_ms":0.2072545499,
     "labeled_incident_scenarios":55,
     "top1_wilson_95_lower":0.0,
     "top1_wilson_95_upper":0.0652849011

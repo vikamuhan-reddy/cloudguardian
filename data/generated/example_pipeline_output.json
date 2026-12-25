@@ -490,7 +490,7 @@
     "target_id": "target-000",
     "target_status": "DEGRADED"
   },
-  "latency_ms": 0.2937000244855881,
+  "latency_ms": 0.29799999902024865,
   "number_of_resources_examined": 11,
   "readiness": {
     "factors": {

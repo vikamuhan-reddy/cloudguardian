@@ -24,8 +24,10 @@ from dashboard.data import (
 )
 from dashboard.styles import DASHBOARD_CSS
 from dashboard.visuals import (
+    build_ablation_chart,
     build_action_gates_html,
     build_dependency_graph_document,
+    build_g6_decision_flow_html,
     build_impact_bars_chart,
     build_metric_bars_html,
     build_pipeline_flow_html,
@@ -38,6 +40,8 @@ from dashboard.visuals import (
     build_rq3_comparison_chart,
     build_rq3_family_chart,
     build_rq4_latency_chart,
+    build_sensitivity_chart,
+    build_worked_trace_html,
 )
 from evaluation.oracle import independently_check_policy
 from simulator.scenario_generator import FAMILIES, generate_scenario
@@ -757,11 +761,12 @@ def _render_research_results(artifacts: dict) -> None:
         """
     )
 
-    t1, t2, t3, t4 = st.tabs([
+    t1, t2, t3, t4, t5 = st.tabs([
         "RQ1 · Search Radius",
         "RQ2 · Context Checks",
         "RQ3 · Baseline Comparison",
         "RQ4 · Local Runtime",
+        "Ablation & Sensitivity",
     ])
 
     with t1:
@@ -850,6 +855,39 @@ def _render_research_results(artifacts: dict) -> None:
         with st.expander("View raw RQ4 table"):
             st.dataframe(rq4, width="stretch", hide_index=True)
 
+    with t5:
+        ablation = artifacts["ablation"]
+        sensitivity = artifacts["sensitivity"]
+        worked_trace = artifacts["worked_trace"]
+        st.html(
+            '<div class="cg-section-title">Why Do Separate Stages Matter? (Ablation &amp; ±10% Sensitivity)</div>'
+            '<div class="cg-section-sub">Evaluated on the same 500-scenario RQ3 holdout set (seed 1,000,045). '
+            'Disabling <code>g6</code> policy filtering causes <strong>14.8%</strong> policy violations; removing readiness, impact, and filtering together jumps to <strong>37.0%</strong>.</div>'
+        )
+        if not ablation.empty and not sensitivity.empty:
+            a_col, s_col = st.columns(2, gap="large")
+            with a_col:
+                st.markdown("**Stage Ablation (Agreement vs Policy Violations)**")
+                st.altair_chart(build_ablation_chart(ablation), width="stretch", height=345)
+                st.caption("Note: setting only scalar Q=1.00 changes 0 decisions because the binary prerequisite filter in g6 already blocks unsafe failover.")
+            with s_col:
+                st.markdown("**±10% Threshold Cutoff Sensitivity**")
+                st.altair_chart(build_sensitivity_chart(sensitivity), width="stretch", height=385)
+                st.caption("Policy violations remain 0.0% across all 11 perturbations; rubric agreement stays within 79.2%–84.8%.")
+
+        if worked_trace:
+            st.html(
+                '<div class="cg-section-kicker" style="margin-top:0.8rem;">Concrete Inspectability Example</div>'
+                '<div class="cg-section-title">Worked End-to-End Trace: Standby Unavailable (Seed 42, k = 2)</div>'
+                + build_worked_trace_html(worked_trace)
+            )
+
+        with st.expander("View raw ablation & sensitivity tables"):
+            if not ablation.empty:
+                st.dataframe(ablation, width="stretch", hide_index=True)
+            if not sensitivity.empty:
+                st.dataframe(sensitivity, width="stretch", hide_index=True)
+
 
 def _render_how_it_works() -> None:
     st.html(
@@ -861,6 +899,13 @@ def _render_how_it_works() -> None:
         with st.expander(f"{stage['id']} · {stage['title']} — {stage['short']}", expanded=(stage["id"] in {"g3", "g6"})):
             st.markdown(f"**In plain English:** {stage['plain']}")
             st.code(stage["formula"], language="text", wrap_lines=True)
+
+    st.html(
+        '<div class="cg-section-kicker" style="margin-top:1.1rem;">Decision Flow Diagram</div>'
+        '<div class="cg-section-title">How Stage g6 Chooses an Action</div>'
+        '<div class="cg-section-sub">Hard admissibility filtering runs first, followed by ordered deterministic rules — never an unguarded guess.</div>'
+        + build_g6_decision_flow_html()
+    )
 
     st.html(
         '<div class="cg-section-kicker" style="margin-top:1.1rem;">Reference Constants (Live from config.py)</div>'

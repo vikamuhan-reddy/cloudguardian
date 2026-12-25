@@ -1,0 +1,7 @@
+variant,description,scenario_count,oracle_matches,oracle_conformance_rate,wilson_95_lower,wilson_95_upper,policy_violations,policy_violation_rate,decisions_changed_vs_full
+Full CloudGuardian (g1–g7),Complete 7-stage pipeline (k = 2),500,412,0.824,0.78818582871064,0.854873598670274,0,0.0,0
+w/o g3 dep. context (k = 0),Target-only observations; no neighbor RCA,500,215,0.43,0.38730164759035934,0.4737657600742581,0,0.0,206
+w/o g4 readiness score,Forces Q = 1.00 (keeps policy/prereq filter),500,412,0.824,0.78818582871064,0.854873598670274,0,0.0,0
+w/o g5 business impact,Forces B = 0.75 (HIGH) for all scenarios,500,363,0.726,0.685294423777199,0.7632593743341793,0,0.0,100
+w/o g6 admissibility filter,Skips policy & recovery gate filtering,500,341,0.682,0.6399250012484168,0.7212997388235782,74,0.148,74
+w/o g4 + g5 + g6 filter,"No readiness, impact, or admissibility gates",500,205,0.41,0.3677350694076764,0.453637311875403,185,0.37,254

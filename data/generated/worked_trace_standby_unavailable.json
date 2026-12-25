@@ -1,0 +1,589 @@
+{
+  "dependency_depth": 2,
+  "family": "database_overload",
+  "independent_policy_violation": false,
+  "inputs": {
+    "business_context": {
+      "affected_users_fraction": 0.85,
+      "criticality": "HIGH",
+      "sla_severity": 0.85,
+      "transaction_importance": 0.85
+    },
+    "policy": {
+      "failover_allowed": true,
+      "restart_allowed": true,
+      "rollback_allowed": true,
+      "scale_allowed": true
+    },
+    "recovery_context": {
+      "migration_in_progress": false,
+      "replication_healthy": true,
+      "rollback_available": true,
+      "scaling_available": true,
+      "standby_available": false
+    },
+    "target": "target-000",
+    "target_metrics": {
+      "cpu": 54.682027578339856,
+      "error_rate": 7.077613422652357,
+      "latency_ms": 940.7573725778334,
+      "memory": 54.35791434225118,
+      "request_rate": 4132.067153090892
+    },
+    "top_dep_id": "resource-001"
+  },
+  "pipeline_output": {
+    "business_impact": {
+      "factors": {
+        "affected_users": 0.85,
+        "criticality": 0.75,
+        "sla_severity": 0.85,
+        "transaction_importance": 0.85
+      },
+      "impact_level": "HIGH",
+      "impact_score": 0.81
+    },
+    "decision": {
+      "admissible_actions": [
+        "NO_ACTION",
+        "MONITOR",
+        "SCALE",
+        "RESTART",
+        "ROLLBACK",
+        "ESCALATE"
+      ],
+      "decision": "SCALE",
+      "decision_factors": {
+        "action_risk": 0.2,
+        "business_impact": 0.81,
+        "recovery_readiness": 0.65,
+        "scoring_weights": {
+          "impact": 0.35,
+          "readiness": 0.25,
+          "severity": 0.4
+        },
+        "severity_score": 0.7
+      },
+      "decision_score": 0.666,
+      "reason_codes": [
+        "DEGRADED_INCIDENT",
+        "HIGH_BUSINESS_IMPACT"
+      ],
+      "rejected_actions": [
+        {
+          "action": "FAILOVER",
+          "reason": "STANDBY_UNAVAILABLE"
+        }
+      ]
+    },
+    "dependency_depth": 2,
+    "evidence": {
+      "abnormal_dependencies": [
+        "resource-001"
+      ],
+      "cpu_abnormal": false,
+      "dependency_degraded": true,
+      "error_rate_abnormal": true,
+      "events": [],
+      "latency_abnormal": true,
+      "logs": [],
+      "memory_abnormal": false,
+      "metric_states": {
+        "cpu": "NORMAL",
+        "error_rate": "DEGRADED",
+        "latency_ms": "DEGRADED",
+        "memory": "NORMAL"
+      },
+      "observations": [
+        {
+          "criticality": "CRITICAL",
+          "declared_status": "NORMAL",
+          "distance": 0,
+          "metric_states": {
+            "cpu": "NORMAL",
+            "error_rate": "DEGRADED",
+            "latency_ms": "DEGRADED",
+            "memory": "NORMAL"
+          },
+          "metrics": {
+            "cpu": 54.682027578339856,
+            "error_rate": 7.077613422652357,
+            "latency_ms": 940.7573725778334,
+            "memory": 54.35791434225118,
+            "request_rate": 4132.067153090892
+          },
+          "relationships": [
+            {
+              "source": "target-000",
+              "target": "resource-001",
+              "type": "DEPENDS_ON"
+            },
+            {
+              "source": "target-000",
+              "target": "resource-002",
+              "type": "WRITES_TO"
+            },
+            {
+              "source": "target-000",
+              "target": "resource-004",
+              "type": "WRITES_TO"
+            },
+            {
+              "source": "target-000",
+              "target": "resource-005",
+              "type": "WRITES_TO"
+            },
+            {
+              "source": "target-000",
+              "target": "resource-006",
+              "type": "USES"
+            },
+            {
+              "source": "target-000",
+              "target": "resource-007",
+              "type": "READS_FROM"
+            },
+            {
+              "source": "target-000",
+              "target": "resource-008",
+              "type": "WRITES_TO"
+            },
+            {
+              "source": "target-000",
+              "target": "resource-009",
+              "type": "READS_FROM"
+            },
+            {
+              "source": "target-000",
+              "target": "resource-010",
+              "type": "WRITES_TO"
+            }
+          ],
+          "resource_id": "target-000",
+          "resource_type": "API_GATEWAY",
+          "state": "DEGRADED"
+        },
+        {
+          "criticality": "CRITICAL",
+          "declared_status": "CRITICAL",
+          "distance": 1,
+          "metric_states": {
+            "cpu": "CRITICAL",
+            "error_rate": "DEGRADED",
+            "latency_ms": "WARNING",
+            "memory": "WARNING"
+          },
+          "metrics": {
+            "cpu": 96.81001775392264,
+            "error_rate": 5.6998407362631625,
+            "latency_ms": 222.1057581775569,
+            "memory": 86.95764545701176,
+            "request_rate": 1383.9930623706346
+          },
+          "relationships": [
+            {
+              "source": "target-000",
+              "target": "resource-001",
+              "type": "DEPENDS_ON"
+            }
+          ],
+          "resource_id": "resource-001",
+          "resource_type": "APPLICATION_SERVER",
+          "state": "CRITICAL"
+        },
+        {
+          "criticality": "LOW",
+          "declared_status": "NORMAL",
+          "distance": 1,
+          "metric_states": {
+            "cpu": "NORMAL",
+            "error_rate": "NORMAL",
+            "latency_ms": "NORMAL",
+            "memory": "NORMAL"
+          },
+          "metrics": {
+            "cpu": 61.580118378251896,
+            "error_rate": 0.042021590331770976,
+            "latency_ms": 52.08168896489683,
+            "memory": 45.509936527579356,
+            "request_rate": 3684.3565739529604
+          },
+          "relationships": [
+            {
+              "source": "target-000",
+              "target": "resource-002",
+              "type": "WRITES_TO"
+            },
+            {
+              "source": "resource-002",
+              "target": "resource-003",
+              "type": "WRITES_TO"
+            }
+          ],
+          "resource_id": "resource-002",
+          "resource_type": "WEB_SERVER",
+          "state": "NORMAL"
+        },
+        {
+          "criticality": "CRITICAL",
+          "declared_status": "NORMAL",
+          "distance": 1,
+          "metric_states": {
+            "cpu": "NORMAL",
+            "error_rate": "NORMAL",
+            "latency_ms": "NORMAL",
+            "memory": "NORMAL"
+          },
+          "metrics": {
+            "cpu": 52.072486226591806,
+            "error_rate": 0.40838261565691275,
+            "latency_ms": 73.33924116114655,
+            "memory": 40.82104071339987,
+            "request_rate": 771.0273358978934
+          },
+          "relationships": [
+            {
+              "source": "target-000",
+              "target": "resource-004",
+              "type": "WRITES_TO"
+            }
+          ],
+          "resource_id": "resource-004",
+          "resource_type": "APPLICATION_SERVER",
+          "state": "NORMAL"
+        },
+        {
+          "criticality": "HIGH",
+          "declared_status": "NORMAL",
+          "distance": 1,
+          "metric_states": {
+            "cpu": "NORMAL",
+            "error_rate": "NORMAL",
+            "latency_ms": "NORMAL",
+            "memory": "NORMAL"
+          },
+          "metrics": {
+            "cpu": 56.98598665322548,
+            "error_rate": 0.4324340800265185,
+            "latency_ms": 101.74700569702756,
+            "memory": 60.73392785553854,
+            "request_rate": 1170.6126513952372
+          },
+          "relationships": [
+            {
+              "source": "target-000",
+              "target": "resource-005",
+              "type": "WRITES_TO"
+            }
+          ],
+          "resource_id": "resource-005",
+          "resource_type": "APPLICATION_SERVER",
+          "state": "NORMAL"
+        },
+        {
+          "criticality": "CRITICAL",
+          "declared_status": "NORMAL",
+          "distance": 1,
+          "metric_states": {
+            "cpu": "NORMAL",
+            "error_rate": "NORMAL",
+            "latency_ms": "NORMAL",
+            "memory": "NORMAL"
+          },
+          "metrics": {
+            "cpu": 58.14179318034033,
+            "error_rate": 0.19605277267077673,
+            "latency_ms": 73.78958066786728,
+            "memory": 46.70694868447273,
+            "request_rate": 1843.3728876731166
+          },
+          "relationships": [
+            {
+              "source": "target-000",
+              "target": "resource-006",
+              "type": "USES"
+            }
+          ],
+          "resource_id": "resource-006",
+          "resource_type": "CACHE",
+          "state": "NORMAL"
+        },
+        {
+          "criticality": "MEDIUM",
+          "declared_status": "NORMAL",
+          "distance": 1,
+          "metric_states": {
+            "cpu": "NORMAL",
+            "error_rate": "NORMAL",
+            "latency_ms": "NORMAL",
+            "memory": "NORMAL"
+          },
+          "metrics": {
+            "cpu": 27.541166219329448,
+            "error_rate": 0.375321203572382,
+            "latency_ms": 138.58778573251323,
+            "memory": 54.71963103675077,
+            "request_rate": 2531.7036785723485
+          },
+          "relationships": [
+            {
+              "source": "target-000",
+              "target": "resource-007",
+              "type": "READS_FROM"
+            }
+          ],
+          "resource_id": "resource-007",
+          "resource_type": "API_GATEWAY",
+          "state": "NORMAL"
+        },
+        {
+          "criticality": "HIGH",
+          "declared_status": "NORMAL",
+          "distance": 1,
+          "metric_states": {
+            "cpu": "NORMAL",
+            "error_rate": "NORMAL",
+            "latency_ms": "NORMAL",
+            "memory": "NORMAL"
+          },
+          "metrics": {
+            "cpu": 28.213259161973195,
+            "error_rate": 0.5212355186707766,
+            "latency_ms": 58.740689843258146,
+            "memory": 57.38032320988827,
+            "request_rate": 394.79393762593145
+          },
+          "relationships": [
+            {
+              "source": "target-000",
+              "target": "resource-008",
+              "type": "WRITES_TO"
+            }
+          ],
+          "resource_id": "resource-008",
+          "resource_type": "LOAD_BALANCER",
+          "state": "NORMAL"
+        },
+        {
+          "criticality": "MEDIUM",
+          "declared_status": "NORMAL",
+          "distance": 1,
+          "metric_states": {
+            "cpu": "NORMAL",
+            "error_rate": "NORMAL",
+            "latency_ms": "NORMAL",
+            "memory": "NORMAL"
+          },
+          "metrics": {
+            "cpu": 29.085496450394842,
+            "error_rate": 0.5686874118922662,
+            "latency_ms": 82.05832767297689,
+            "memory": 44.64707083596086,
+            "request_rate": 792.9225226340418
+          },
+          "relationships": [
+            {
+              "source": "target-000",
+              "target": "resource-009",
+              "type": "READS_FROM"
+            }
+          ],
+          "resource_id": "resource-009",
+          "resource_type": "DATABASE",
+          "state": "NORMAL"
+        },
+        {
+          "criticality": "CRITICAL",
+          "declared_status": "NORMAL",
+          "distance": 1,
+          "metric_states": {
+            "cpu": "NORMAL",
+            "error_rate": "NORMAL",
+            "latency_ms": "NORMAL",
+            "memory": "NORMAL"
+          },
+          "metrics": {
+            "cpu": 18.964132864118355,
+            "error_rate": 0.2080968788770051,
+            "latency_ms": 40.7458368243808,
+            "memory": 46.92964377607628,
+            "request_rate": 3746.4760339634504
+          },
+          "relationships": [
+            {
+              "source": "target-000",
+              "target": "resource-010",
+              "type": "WRITES_TO"
+            }
+          ],
+          "resource_id": "resource-010",
+          "resource_type": "DATABASE",
+          "state": "NORMAL"
+        },
+        {
+          "criticality": "MEDIUM",
+          "declared_status": "NORMAL",
+          "distance": 2,
+          "metric_states": {
+            "cpu": "NORMAL",
+            "error_rate": "NORMAL",
+            "latency_ms": "NORMAL",
+            "memory": "NORMAL"
+          },
+          "metrics": {
+            "cpu": 37.62489038684283,
+            "error_rate": 0.08466008512532372,
+            "latency_ms": 124.85143814648951,
+            "memory": 37.43060824018077,
+            "request_rate": 376.4782625539572
+          },
+          "relationships": [
+            {
+              "source": "resource-002",
+              "target": "resource-003",
+              "type": "WRITES_TO"
+            }
+          ],
+          "resource_id": "resource-003",
+          "resource_type": "APPLICATION_SERVER",
+          "state": "NORMAL"
+        }
+      ],
+      "replication_healthy": true,
+      "standby_available": false,
+      "target": {
+        "criticality": "CRITICAL",
+        "declared_status": "NORMAL",
+        "distance": 0,
+        "metric_states": {
+          "cpu": "NORMAL",
+          "error_rate": "DEGRADED",
+          "latency_ms": "DEGRADED",
+          "memory": "NORMAL"
+        },
+        "metrics": {
+          "cpu": 54.682027578339856,
+          "error_rate": 7.077613422652357,
+          "latency_ms": 940.7573725778334,
+          "memory": 54.35791434225118,
+          "request_rate": 4132.067153090892
+        },
+        "relationships": [
+          {
+            "source": "target-000",
+            "target": "resource-001",
+            "type": "DEPENDS_ON"
+          },
+          {
+            "source": "target-000",
+            "target": "resource-002",
+            "type": "WRITES_TO"
+          },
+          {
+            "source": "target-000",
+            "target": "resource-004",
+            "type": "WRITES_TO"
+          },
+          {
+            "source": "target-000",
+            "target": "resource-005",
+            "type": "WRITES_TO"
+          },
+          {
+            "source": "target-000",
+            "target": "resource-006",
+            "type": "USES"
+          },
+          {
+            "source": "target-000",
+            "target": "resource-007",
+            "type": "READS_FROM"
+          },
+          {
+            "source": "target-000",
+            "target": "resource-008",
+            "type": "WRITES_TO"
+          },
+          {
+            "source": "target-000",
+            "target": "resource-009",
+            "type": "READS_FROM"
+          },
+          {
+            "source": "target-000",
+            "target": "resource-010",
+            "type": "WRITES_TO"
+          }
+        ],
+        "resource_id": "target-000",
+        "resource_type": "API_GATEWAY",
+        "state": "DEGRADED"
+      },
+      "target_id": "target-000",
+      "target_status": "DEGRADED"
+    },
+    "latency_ms": 0.25349995121359825,
+    "number_of_resources_examined": 11,
+    "readiness": {
+      "factors": {
+        "migration_safety": 1.0,
+        "policy_availability": 1.0,
+        "replication_health": 1.0,
+        "standby_health": 0.0
+      },
+      "readiness_score": 0.65
+    },
+    "recommendation": {
+      "selected_action": "SCALE",
+      "text": "Recommended Action: SCALE\n\nReason:\nThe target situation is degraded. The leading root-cause candidate is resource-001. Recovery readiness is 0.65 and business impact is high (0.81). Some actions were excluded: FAILOVER (standby unavailable)."
+    },
+    "root_cause": {
+      "candidates": [
+        {
+          "distance": 1,
+          "resource_id": "resource-001",
+          "score": 0.9875,
+          "status": "CRITICAL"
+        },
+        {
+          "distance": 0,
+          "resource_id": "target-000",
+          "score": 0.5012,
+          "status": "DEGRADED"
+        }
+      ],
+      "context_resources": [
+        "target-000",
+        "resource-001",
+        "resource-002",
+        "resource-004",
+        "resource-005",
+        "resource-006",
+        "resource-007",
+        "resource-008",
+        "resource-009",
+        "resource-010",
+        "resource-003"
+      ],
+      "number_of_resources_examined": 11,
+      "top_candidate": "resource-001"
+    },
+    "scenario_id": "B_standby_unavailable",
+    "situation": {
+      "metric_states": {
+        "cpu": "NORMAL",
+        "error_rate": "DEGRADED",
+        "latency_ms": "DEGRADED",
+        "memory": "NORMAL"
+      },
+      "reasons": [
+        "latency_ms classified as degraded",
+        "error_rate classified as degraded"
+      ],
+      "state": "DEGRADED"
+    },
+    "target": "target-000"
+  },
+  "scenario_id": "B_standby_unavailable",
+  "seed": 42
+}

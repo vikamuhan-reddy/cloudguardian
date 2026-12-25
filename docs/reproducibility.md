@@ -86,6 +86,6 @@ RQ3 evaluation seed: 1000045; this is seed-separated but still uses the same syn
 }
 ```
 
-Test result recorded during this run: 30 passed in 2.33s.
+Test result recorded during this run: 31 passed in 3.04s.
 Each experiment uses seed 42 by default; APIs accept another seed and scenario count.
 Timing values are local simulation measurements and should not be interpreted as production performance.

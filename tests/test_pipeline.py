@@ -332,3 +332,29 @@ def test_dashboard_visuals_build_cleanly_across_families():
             assert "<svg" in doc and height >= 240
             assert visuals.build_action_gates_html(result["decision"])
             assert visuals.build_pipeline_flow_html(result)
+
+
+def test_admissibility_filter_toggle_and_custom_thresholds():
+    scenario = generate_scenario(42, 1, "standby_unavailable")
+    scenario.business_context.update(
+        criticality="HIGH",
+        affected_users_fraction=0.85,
+        transaction_importance=0.85,
+        sla_severity=0.85,
+    )
+    scenario.recovery_context.update(standby_available=False, replication_healthy=True, migration_in_progress=False)
+    scenario.policy["failover_allowed"] = True
+    full = run_pipeline(scenario, dependency_depth=2)
+    assert full["decision"]["decision"] == "SCALE"
+    unfiltered = choose_decision(
+        full["situation"],
+        full["readiness"],
+        full["business_impact"],
+        scenario.recovery_context,
+        scenario.policy,
+        root_cause=full["root_cause"],
+        target_resource_id=scenario.target_resource,
+        apply_admissibility_filter=False,
+    )
+    assert unfiltered["decision"] == "FAILOVER"
+    assert independently_check_policy(unfiltered["decision"], scenario.policy, scenario.recovery_context)

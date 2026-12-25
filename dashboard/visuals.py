@@ -925,3 +925,150 @@ def build_rq4_latency_chart(rq4_df: pd.DataFrame) -> alt.Chart:
         )
     )
     return (band + lines).properties(height=320).configure_view(stroke=None)
+
+
+def build_ablation_chart(ablation_df: pd.DataFrame) -> alt.Chart:
+    """Grouped horizontal bars showing agreement vs policy violations under stage ablations."""
+    order = ablation_df["variant"].tolist()
+    melted = pd.DataFrame(
+        [
+            {
+                "Variant": row["variant"],
+                "Metric": "Rubric agreement (%)",
+                "Value": float(row["oracle_conformance_rate"]) * 100.0,
+                "Flipped": int(row["decisions_changed_vs_full"]),
+            }
+            for _, row in ablation_df.iterrows()
+        ]
+        + [
+            {
+                "Variant": row["variant"],
+                "Metric": "Policy violations (%)",
+                "Value": float(row["policy_violation_rate"]) * 100.0,
+                "Flipped": int(row["decisions_changed_vs_full"]),
+            }
+            for _, row in ablation_df.iterrows()
+        ]
+    )
+    return (
+        alt.Chart(melted)
+        .mark_bar(cornerRadiusEnd=5)
+        .encode(
+            y=alt.Y("Variant:N", sort=order, title=None, axis=alt.Axis(labelLimit=260, labelFontSize=12)),
+            yOffset="Metric:N",
+            x=alt.X("Value:Q", scale=alt.Scale(domain=[0, 100]), title="Share of 500 holdout scenarios (%)"),
+            color=alt.Color(
+                "Metric:N",
+                scale=alt.Scale(
+                    domain=["Rubric agreement (%)", "Policy violations (%)"],
+                    range=["#2563EB", "#DC2626"],
+                ),
+                legend=alt.Legend(orient="top", labelLimit=240, title=None),
+            ),
+            tooltip=["Variant:N", "Metric:N", alt.Tooltip("Value:Q", format=".1f"), "Flipped:Q"],
+        )
+        .properties(height=320)
+        .configure_view(stroke=None)
+    )
+
+
+def build_sensitivity_chart(sensitivity_df: pd.DataFrame) -> alt.Chart:
+    """Horizontal bar chart of rubric agreement under ±10% cutoff perturbations."""
+    df = sensitivity_df.copy()
+    df["Pct"] = df["oracle_conformance_rate"] * 100.0
+    order = df["variant"].tolist()
+    default_pct = float(df.loc[df["variant"] == "Default cutoffs", "Pct"].iloc[0]) if (df["variant"] == "Default cutoffs").any() else 82.4
+    bars = (
+        alt.Chart(df)
+        .mark_bar(cornerRadiusEnd=5, size=20)
+        .encode(
+            y=alt.Y("variant:N", sort=order, title=None, axis=alt.Axis(labelLimit=240, labelFontSize=12)),
+            x=alt.X("Pct:Q", scale=alt.Scale(domain=[0, 100]), title="Rubric agreement (%) — 0.0% policy violations across all runs"),
+            color=alt.condition(
+                alt.datum.variant == "Default cutoffs",
+                alt.value("#2563EB"),
+                alt.value("#0D9488"),
+            ),
+            tooltip=[
+                alt.Tooltip("variant:N", title="Setting"),
+                alt.Tooltip("description:N", title="Threshold(s)"),
+                alt.Tooltip("Pct:Q", title="Agreement (%)", format=".1f"),
+                alt.Tooltip("decisions_changed_vs_full:Q", title="Flipped vs default"),
+                alt.Tooltip("policy_violation_rate:Q", title="Violations", format=".1%"),
+            ],
+        )
+    )
+    rule = (
+        alt.Chart(pd.DataFrame({"x": [default_pct]}))
+        .mark_rule(color="#1E3A8A", strokeDash=[5, 4], strokeWidth=1.8)
+        .encode(x="x:Q")
+    )
+    labels = (
+        alt.Chart(df)
+        .mark_text(align="left", dx=5, fontWeight="bold", fontSize=11, color="#0F172A")
+        .encode(
+            y=alt.Y("variant:N", sort=order, title=None),
+            x=alt.X("Pct:Q", title=None),
+            text=alt.Text("Pct:Q", format=".1f"),
+        )
+    )
+    return (bars + rule + labels).properties(height=360, padding={"right": 28}).configure_view(stroke=None)
+
+
+def build_g6_decision_flow_html() -> str:
+    """Visual filter-then-prioritize flow card for stage g6."""
+    steps = [
+        ("HARD GATE", "Admissibility Filter", "Remove actions blocked by policy, allow-list, standby, replication, migration, scaling, or rollback prerequisites.", "#DC2626", "#FEF2F2", "#FECACA"),
+        ("RULE 1", "Severity Check", "If state is NORMAL → NO_ACTION. If state is WARNING → MONITOR.", "#0284C7", "#F0F9FF", "#BAE6FD"),
+        ("RULE 2", "Business Impact Floor", "If business impact B < 0.35 → MONITOR (avoid risky changes on low-impact incidents).", "#D97706", "#FFFBEB", "#FDE68A"),
+        ("RULE 3", "Ambiguity Escalation", "If top-2 DEGRADED/CRITICAL suspects are within 0.04 points → ESCALATE to humans.", "#7C3AED", "#F5F3FF", "#DDD6FE"),
+        ("RULE 4", "Target Self-Fault", "If the #1 suspect is the target resource itself → RESTART (if allowed).", "#EA580C", "#FFF7ED", "#FED7AA"),
+        ("RULE 5", "Safe High-Impact Failover", "If FAILOVER is admissible AND B ≥ 0.60 AND Q ≥ 0.65 → FAILOVER.", "#DC2626", "#FEF2F2", "#FECACA"),
+        ("RULE 6", "Ordered Fallback", "Otherwise pick the first admissible option: SCALE → ROLLBACK → RESTART → ESCALATE → MONITOR.", "#059669", "#ECFDF5", "#A7F3D0"),
+    ]
+    blocks = []
+    for idx, (tag, title, desc, color, bg, border) in enumerate(steps):
+        blocks.append(
+            f'<div style="background:{bg}; border:1.5px solid {border}; border-left:5px solid {color}; '
+            f'border-radius:10px; padding:0.58rem 0.85rem; display:flex; gap:0.75rem; align-items:flex-start;">'
+            f'<span style="background:{color}; color:#FFFFFF; font-size:0.66rem; font-weight:800; '
+            f'padding:0.16rem 0.48rem; border-radius:999px; white-space:nowrap; margin-top:0.12rem;">{_esc(tag)}</span>'
+            f'<div><div style="font-size:0.9rem; font-weight:800; color:#0F172A;">{_esc(title)}</div>'
+            f'<div style="font-size:0.82rem; color:#334155; line-height:1.38;">{_esc(desc)}</div></div>'
+            f"</div>"
+        )
+        if idx < len(steps) - 1:
+            blocks.append('<div style="text-align:center; color:#64748B; font-size:0.95rem; line-height:1; margin:0.15rem 0;">↓</div>')
+    return '<div style="max-width:860px; margin:0.4rem 0 0.9rem 0;">' + "".join(blocks) + "</div>"
+
+
+def build_worked_trace_html(trace: dict) -> str:
+    """Compact visual end-to-end trace card for B_standby_unavailable."""
+    if not trace:
+        return ""
+    out = trace["pipeline_output"]
+    tm = trace["inputs"]["target_metrics"]
+    cands = out["root_cause"]["candidates"]
+    cand_txt = " · ".join(f"#{i+1} {c['resource_id']} = {c['score']:.4f} (d={c['distance']})" for i, c in enumerate(cands))
+    rej_txt = ", ".join(f"{r['action']} ({r['reason']})" for r in out["decision"]["rejected_actions"]) or "None"
+    adm_txt = ", ".join(out["decision"]["admissible_actions"])
+    rows = [
+        ("Input", f"Target {trace['inputs']['target']} (CPU {tm['cpu']:.1f}%, mem {tm['memory']:.1f}%, lat {tm['latency_ms']:.1f} ms, err {tm['error_rate']:.2f}%); standby=False, replication=True, migration=False, criticality=HIGH (0.85/0.85/0.85)."),
+        ("g1 Evidence", f"{out['number_of_resources_examined']} nodes in N₂; abnormal dependency: {', '.join(out['evidence']['abnormal_dependencies']) or 'None'}."),
+        ("g2 Situation", f"{out['situation']['state']} ({', '.join(out['situation']['reasons'])})."),
+        ("g3 Ranking", cand_txt),
+        ("g4 Readiness", f"Q = {out['readiness']['readiness_score']:.2f} (standby=0, replication=1, no_migration=1, failover_policy=1)."),
+        ("g5 Impact", f"B = {out['business_impact']['impact_score']:.2f} ({out['business_impact']['impact_level']}; crit 0.75, users/tx/SLA 0.85)."),
+        ("g6 Decision", f"Rejected: {rej_txt} | Admissible: {adm_txt} | Selected: {out['decision']['decision']} (score {out['decision']['decision_score']:.4f}, policy violation: {trace['independent_policy_violation']})."),
+        ("g7 Explain", out["recommendation"]["text"].replace("\n\n", " ").replace("\n", " ")),
+    ]
+    trs = "".join(
+        f'<tr><td style="padding:0.5rem 0.7rem;border-bottom:1px solid #E2E8F0;font-weight:800;color:#1E3A8A;white-space:nowrap;vertical-align:top;">{_esc(k)}</td>'
+        f'<td style="padding:0.5rem 0.7rem;border-bottom:1px solid #E2E8F0;font-size:0.84rem;color:#1E293B;line-height:1.42;">{_esc(v)}</td></tr>'
+        for k, v in rows
+    )
+    return (
+        '<div style="background:#FFFFFF;border:1px solid #E2E8F0;border-radius:14px;overflow-x:auto;">'
+        '<table style="width:100%;border-collapse:collapse;">'
+        f"<tbody>{trs}</tbody></table></div>"
+    )

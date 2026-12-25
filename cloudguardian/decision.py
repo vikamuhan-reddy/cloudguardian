@@ -38,15 +38,24 @@ def choose_decision(
     policy: dict[str, Any],
     root_cause: dict | None = None,
     target_resource_id: str | None = None,
+    *,
+    low_impact_threshold: float = 0.35,
+    failover_impact_threshold: float = 0.60,
+    failover_readiness_threshold: float = 0.65,
+    ambiguity_margin: float = 0.04,
+    apply_admissibility_filter: bool = True,
 ) -> dict:
     rejected = {}
     admissible = []
-    for action in ACTIONS:
-        reason = _rejection_reason(action, recovery_context, policy)
-        if reason:
-            rejected[action] = reason
-        else:
-            admissible.append(action)
+    if apply_admissibility_filter:
+        for action in ACTIONS:
+            reason = _rejection_reason(action, recovery_context, policy)
+            if reason:
+                rejected[action] = reason
+            else:
+                admissible.append(action)
+    else:
+        admissible = list(ACTIONS)
 
     state = situation["state"]
     severity = {"NORMAL": 0.0, "WARNING": 0.30, "DEGRADED": 0.70, "CRITICAL": 1.0}[state]
@@ -55,7 +64,7 @@ def choose_decision(
     candidates = (root_cause or {}).get("candidates", [])
     ambiguous_candidates = (
         len(candidates) > 1
-        and candidates[0]["score"] - candidates[1]["score"] <= 0.04
+        and candidates[0]["score"] - candidates[1]["score"] <= ambiguity_margin
         and candidates[0]["status"] in {"DEGRADED", "CRITICAL"}
         and candidates[1]["status"] in {"DEGRADED", "CRITICAL"}
     )
@@ -63,7 +72,7 @@ def choose_decision(
         preferred = "NO_ACTION"
     elif severity < 0.70:
         preferred = "MONITOR"
-    elif impact < 0.35:
+    elif impact < low_impact_threshold:
         preferred = "MONITOR"
     elif ambiguous_candidates and "ESCALATE" in admissible:
         preferred = "ESCALATE"
@@ -73,11 +82,15 @@ def choose_decision(
         and "RESTART" in admissible
     ):
         preferred = "RESTART"
-    elif "FAILOVER" in admissible and impact >= 0.60 and ready >= 0.65:
+    elif "FAILOVER" in admissible and impact >= failover_impact_threshold and ready >= failover_readiness_threshold:
         preferred = "FAILOVER"
-    elif "SCALE" in admissible and recovery_context.get("scaling_available", True):
+    elif "SCALE" in admissible and (
+        not apply_admissibility_filter or recovery_context.get("scaling_available", True)
+    ):
         preferred = "SCALE"
-    elif "ROLLBACK" in admissible and recovery_context.get("rollback_available", False):
+    elif "ROLLBACK" in admissible and (
+        not apply_admissibility_filter or recovery_context.get("rollback_available", False)
+    ):
         preferred = "ROLLBACK"
     elif "RESTART" in admissible:
         preferred = "RESTART"

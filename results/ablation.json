@@ -1,0 +1,74 @@
+[
+  {
+    "variant":"Full CloudGuardian (g1\u2013g7)",
+    "description":"Complete 7-stage pipeline (k = 2)",
+    "scenario_count":500,
+    "oracle_matches":412,
+    "oracle_conformance_rate":0.824,
+    "wilson_95_lower":0.7881858287,
+    "wilson_95_upper":0.8548735987,
+    "policy_violations":0,
+    "policy_violation_rate":0.0,
+    "decisions_changed_vs_full":0
+  },
+  {
+    "variant":"w\/o g3 dep. context (k = 0)",
+    "description":"Target-only observations; no neighbor RCA",
+    "scenario_count":500,
+    "oracle_matches":215,
+    "oracle_conformance_rate":0.43,
+    "wilson_95_lower":0.3873016476,
+    "wilson_95_upper":0.4737657601,
+    "policy_violations":0,
+    "policy_violation_rate":0.0,
+    "decisions_changed_vs_full":206
+  },
+  {
+    "variant":"w\/o g4 readiness score",
+    "description":"Forces Q = 1.00 (keeps policy\/prereq filter)",
+    "scenario_count":500,
+    "oracle_matches":412,
+    "oracle_conformance_rate":0.824,
+    "wilson_95_lower":0.7881858287,
+    "wilson_95_upper":0.8548735987,
+    "policy_violations":0,
+    "policy_violation_rate":0.0,
+    "decisions_changed_vs_full":0
+  },
+  {
+    "variant":"w\/o g5 business impact",
+    "description":"Forces B = 0.75 (HIGH) for all scenarios",
+    "scenario_count":500,
+    "oracle_matches":363,
+    "oracle_conformance_rate":0.726,
+    "wilson_95_lower":0.6852944238,
+    "wilson_95_upper":0.7632593743,
+    "policy_violations":0,
+    "policy_violation_rate":0.0,
+    "decisions_changed_vs_full":100
+  },
+  {
+    "variant":"w\/o g6 admissibility filter",
+    "description":"Skips policy & recovery gate filtering",
+    "scenario_count":500,
+    "oracle_matches":341,
+    "oracle_conformance_rate":0.682,
+    "wilson_95_lower":0.6399250012,
+    "wilson_95_upper":0.7212997388,
+    "policy_violations":74,
+    "policy_violation_rate":0.148,
+    "decisions_changed_vs_full":74
+  },
+  {
+    "variant":"w\/o g4 + g5 + g6 filter",
+    "description":"No readiness, impact, or admissibility gates",
+    "scenario_count":500,
+    "oracle_matches":205,
+    "oracle_conformance_rate":0.41,
+    "wilson_95_lower":0.3677350694,
+    "wilson_95_upper":0.4536373119,
+    "policy_violations":185,
+    "policy_violation_rate":0.37,
+    "decisions_changed_vs_full":254
+  }
+]

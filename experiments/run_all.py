@@ -31,6 +31,7 @@ from experiments.experiment_rq1_dependency import run as run_rq1
 from experiments.experiment_rq2_context import run as run_rq2
 from experiments.experiment_rq3_baseline import run as run_rq3
 from experiments.experiment_rq4_overhead import run as run_rq4
+from experiments.experiment_rq5_ablation_sensitivity import run as run_rq5
 from simulator.scenario_generator import generate_scenarios, scenario_to_dict
 
 
@@ -241,6 +242,9 @@ def main() -> int:
             warmups=args.rq4_warmups,
         ),
     }
+    ablation_df, sensitivity_df, _ = run_rq5(args.seed, args.scenario_count)
+    tables["ablation"] = ablation_df
+    tables["sensitivity"] = sensitivity_df
     for name, frame in tables.items():
         frame.to_json(RESULTS / f"{name}.json", orient="records", indent=2)
 

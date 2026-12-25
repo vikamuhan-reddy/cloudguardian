@@ -296,6 +296,9 @@ def load_experiment_artifacts() -> dict[str, Any]:
     rq2_data = _load_json(RESULTS_DIR / "rq2.json")
     rq3_data = _load_json(RESULTS_DIR / "rq3.json")
     rq4_data = _load_json(RESULTS_DIR / "rq4.json")
+    ablation_data = _load_json(RESULTS_DIR / "ablation.json")
+    sensitivity_data = _load_json(RESULTS_DIR / "sensitivity.json")
+    worked_trace = _load_json(METADATA_DIR / "worked_trace_standby_unavailable.json") or {}
     family_path = RESULTS_DIR / "tables" / "rq3_by_family.csv"
     rq3_family = pd.read_csv(family_path) if family_path.exists() else pd.DataFrame()
     return {
@@ -303,6 +306,9 @@ def load_experiment_artifacts() -> dict[str, Any]:
         "rq2": pd.DataFrame(rq2_data) if rq2_data else pd.DataFrame(),
         "rq3": pd.DataFrame(rq3_data) if rq3_data else pd.DataFrame(),
         "rq4": pd.DataFrame(rq4_data) if rq4_data else pd.DataFrame(),
+        "ablation": pd.DataFrame(ablation_data) if ablation_data else pd.DataFrame(),
+        "sensitivity": pd.DataFrame(sensitivity_data) if sensitivity_data else pd.DataFrame(),
+        "worked_trace": worked_trace,
         "rq3_family": rq3_family,
         "main_meta": _load_json(METADATA_DIR / "scenario_metadata.json") or {},
         "rq3_meta": _load_json(METADATA_DIR / "rq3_holdout_metadata.json") or {},

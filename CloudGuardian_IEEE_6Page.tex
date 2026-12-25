@@ -173,7 +173,57 @@ The RQ2 cases illustrate how context affects g6 while the synthetic incident rem
 
 In the standby-unavailable case, that recovery prerequisite changes while the high-impact incident remains. Readiness falls to 0.65, FAILOVER is rejected, and the selected action becomes SCALE. In the low-impact case, impact is 0.2075, below the 0.35 intervention threshold, so the selected action is MONITOR. The remaining fixed cases disallow failover through policy, unhealthy replication, or active migration; each produces SCALE under the available alternatives.
 
-This trace shows how to inspect the inputs, gates, and outputs of the deterministic decision rules. It is not a universal recommendation that these are optimal actions in an operational cloud. The six expected actions were authored for the experiment; the result verifies conformity to those cases rather than an expert judgment of action quality.
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  node distance=0.22in,
+  box/.style={draw, rounded corners=2pt, align=center, text width=2.85in,
+    minimum height=0.28in, inner sep=2.5pt, font=\scriptsize},
+  gate/.style={draw, rounded corners=2pt, align=center, text width=2.85in,
+    fill=gray!10, minimum height=0.30in, inner sep=2.5pt, font=\scriptsize},
+  flow/.style={-{Latex[length=1.8mm]}, semithick}
+]
+\node[gate] (f0) {\textbf{Admissibility Filter:} reject actions blocked by policy, allow-list, standby/replication/migration, scaling, or rollback prerequisites};
+\node[box, below=0.14in of f0] (r1) {Severity = NORMAL $\rightarrow$ \texttt{NO\_ACTION};\; WARNING $\rightarrow$ \texttt{MONITOR}};
+\node[box, below=0.11in of r1] (r2) {Business impact $B < 0.35$ $\rightarrow$ \texttt{MONITOR}};
+\node[box, below=0.11in of r2] (r3) {Top-2 DEGRADED/CRITICAL gap $\leq 0.04$ $\rightarrow$ \texttt{ESCALATE}};
+\node[box, below=0.11in of r3] (r4) {Top candidate = target resource $\rightarrow$ \texttt{RESTART}};
+\node[box, below=0.11in of r4] (r5) {\texttt{FAILOVER} admissible $\wedge$ $B \geq 0.60$ $\wedge$ $Q \geq 0.65$ $\rightarrow$ \texttt{FAILOVER}};
+\node[box, below=0.11in of r5] (r6) {Fallback order: \texttt{SCALE} $\rightarrow$ \texttt{ROLLBACK} $\rightarrow$ \texttt{RESTART} $\rightarrow$ \texttt{ESCALATE} $\rightarrow$ \texttt{MONITOR}};
+\draw[flow] (f0.south) -- (r1.north);
+\draw[flow] (r1.south) -- (r2.north);
+\draw[flow] (r2.south) -- (r3.north);
+\draw[flow] (r3.south) -- (r4.north);
+\draw[flow] (r4.south) -- (r5.north);
+\draw[flow] (r5.south) -- (r6.north);
+\end{tikzpicture}
+\caption{Deterministic \textbf{g6} action selector: hard admissibility filtering executes before ordered priority rules. If no rule yields an admissible action, an error is raised.}
+\label{fig:g6flow}
+\end{figure}
+
+This trace shows how to inspect the inputs, gates, and outputs of the deterministic decision rules. Fig.~\ref{fig:g6flow} summarizes the exact \textbf{g6} filter-then-prioritize flow, and Table~\ref{tab:trace} prints one complete end-to-end execution (\texttt{B\_standby\_unavailable}, seed 42, $k=2$) to make the \textbf{g1}--\textbf{g7} data boundary concrete. It is not a universal recommendation that these are optimal actions in an operational cloud. The six expected actions were authored for the experiment; the result verifies conformity to those cases rather than an expert judgment of action quality.
+
+\begin{table}[t]
+\centering
+\caption{Worked end-to-end trace: \texttt{B\_standby\_unavailable} (seed 42, $k=2$).}
+\label{tab:trace}
+\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabularx}{\columnwidth}{>{\raggedright\arraybackslash}p{0.62in} Y}
+\toprule
+Stage & Observed Structured Output / Rendered Text\\
+\midrule
+Input & Target \texttt{target-000} (CPU 54.7\%, mem 54.4\%, latency 940.8\,ms, err 7.08\%); \texttt{standby=False}, \texttt{replication=True}, \texttt{migration=False}, \texttt{failover\_allowed=True}, crit \texttt{HIGH} (0.85/0.85/0.85).\\
+g1 Evidence & 11 nodes in $\mathcal{N}_2$; 1 abnormal dependency (\texttt{resource-001}: CPU 96.8\%, mem 87.0\%, lat 222.1\,ms, err 5.70\%, \texttt{CRITICAL}).\\
+g2 Situation & \texttt{DEGRADED} (\texttt{latency\_ms}, \texttt{error\_rate} degraded).\\
+g3 Ranking & \#1 \texttt{resource-001} = 0.9875 ($d=1$);\; \#2 \texttt{target-000} = 0.5012 ($d=0$, $\delta=0.65$).\\
+g4 Readiness & $Q = 0.65$ (standby=0, repl=1, no\_mig=1, policy=1).\\
+g5 Impact & $B = 0.81$ (\texttt{HIGH}; crit 0.75, users/tx/SLA 0.85).\\
+g6 Decision & Rejected: \{\texttt{FAILOVER}: \texttt{STANDBY\_UNAVAILABLE}\};\; Admissible: \{\texttt{NO\_ACTION}, \texttt{MONITOR}, \texttt{SCALE}, \texttt{RESTART}, \texttt{ROLLBACK}, \texttt{ESCALATE}\};\; Selected: \textbf{\texttt{SCALE}} (diag. score 0.6660; policy viol. = False).\\
+g7 Explain & ``Recommended Action: SCALE. Reason: The target situation is degraded. The leading root-cause candidate is resource-001. Recovery readiness is 0.65 and business impact is high (0.81). Some actions were excluded: FAILOVER (standby unavailable).''\\
+\bottomrule
+\end{tabularx}
+\end{table}
 
 \section{Prototype and Experimental Method}
 The prototype is implemented in Python with NetworkX-based graph operations. It has no cloud-provider API integration, external operational data, trained model, or autonomous action execution. Situation thresholds are configured for CPU (70/85/95\%), memory (75/88/96\%), latency (200/500/1000 ms), and error rate (1/5/10\%) at warning/degraded/critical levels.
@@ -191,7 +241,7 @@ For each incident scenario with a cause label, top-1 is one when the first ranke
 
 For RQ2 and RQ3, action agreement is exact string equality between the observed action and the fixed synthetic expected action. Policy violation is evaluated from the emitted action and scenario input constraints by a separate checker, rather than from g6's explanation of rejected actions. The RQ3 fixed-rule baseline is a simple handcrafted rule set, not a state-of-the-art system; anomaly-only predicts incident presence and has no action output. Its detection accuracy is therefore kept separate from action agreement.
 
-For RQ4, each graph size uses a generated chain graph and fixed traversal radius $k=2$. The full-pipeline timer includes construction of the reasoning graph and pipeline execution; traversal-only timing operates on a prebuilt graph. Five initial calls are discarded and 30 runs are summarized by mean, standard deviation, median, and p95. The small number of timing repetitions and single-host setting make the tail estimates descriptive. Reproduction uses the project experiment runner with seed 42, 500 main scenarios, 30 RQ4 repetitions, and five warm-ups; the runner first executes the unit tests and regenerates the tables and figures. The recorded environment is Windows 11, Python 3.14.5, and NetworkX 3.7.
+For RQ4, each graph size uses a generated chain graph and fixed traversal radius $k=2$. The full-pipeline timer includes construction of the reasoning graph and pipeline execution; traversal-only timing operates on a prebuilt graph. Five initial calls are discarded and 30 runs are summarized by mean, standard deviation, median, and p95. The small number of timing repetitions and single-host setting make the tail estimates descriptive. Reproduction uses the project experiment runner with seed 42, 500 main scenarios, 30 RQ4 repetitions, and five warm-ups; the runner first executes the 31 unit/regression tests and regenerates all tables, figures, and the worked trace. The recorded environment is Windows 11, Python 3.14.5, and NetworkX 3.7. \textbf{Artifact availability:} the Python/NetworkX simulator, scenario seeds (42 and 1,000,045), Streamlit visual explainer dashboard, and test suite are maintained at \url{https://github.com/<your-org>/cloudguardian}.% TODO: replace placeholder with public repository URL before camera-ready submission.
 
 \section{Experimental Results}
 \subsection{RQ1: Bounded Dependency Context}
@@ -299,17 +349,66 @@ Table~\ref{tab:rq4} gives mean traversal and full-pipeline time; the latter incl
 \toprule
 Resources & \shortstack{Traversal\\mean (ms)} & \shortstack{Full pipeline\\mean $\pm$ SD (ms)} & \shortstack{Full pipeline\\p95 (ms)}\\
 \midrule
-10  & 0.0057 & 0.132 $\pm$ 0.005 & 0.140\\
-25  & 0.0059 & 0.245 $\pm$ 0.027 & 0.262\\
-50  & 0.0082 & 0.426 $\pm$ 0.029 & 0.488\\
-100 & 0.0071 & 0.857 $\pm$ 0.081 & 1.018\\
-250 & 0.0085 & 1.993 $\pm$ 0.292 & 2.429\\
-500 & 0.0112 & 4.003 $\pm$ 0.390 & 4.890\\
+10  & 0.0058 & 0.134 $\pm$ 0.006 & 0.145\\
+25  & 0.0060 & 0.246 $\pm$ 0.011 & 0.270\\
+50  & 0.0061 & 0.421 $\pm$ 0.016 & 0.451\\
+100 & 0.0063 & 0.779 $\pm$ 0.026 & 0.819\\
+250 & 0.0080 & 1.873 $\pm$ 0.049 & 1.981\\
+500 & 0.0102 & 4.160 $\pm$ 0.936 & 6.244\\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-At 500 resources, full-pipeline p50 was 3.889 ms and p95 was 4.890 ms. These are measurements of local simulated execution on one Windows 11/Python 3.14.5 environment, not cloud-service latency, production scalability, or concurrent-load performance.
+At 500 resources, full-pipeline p50 was 3.775 ms and p95 was 6.244 ms. These are measurements of local simulated execution on one Windows 11/Python 3.14.5 environment, not cloud-service latency, production scalability, or concurrent-load performance.
+
+\subsection{Stage Ablation and Threshold Sensitivity}
+Table~\ref{tab:ablation} isolates individual stage contributions on the same 500-scenario RQ3 holdout set (seed 1,000,045). Removing dependency context ($k=0$) drops rubric agreement from 82.4\% to 43.0\% (206 decisions changed). Removing \textbf{g5} business impact ($B$ fixed at 0.75) drops agreement to 72.6\% (100 changed). Disabling the \textbf{g6} admissibility filter causes 74/500 (14.8\%) independent policy violations and lowers agreement to 68.2\%; removing \textbf{g4}, \textbf{g5}, and the \textbf{g6} filter together yields 41.0\% agreement and 185/500 (37.0\%) policy violations. Notably, setting only the scalar readiness score $Q=1.00$ produces zero decision changes because the binary hard gate in \textbf{g6} already rejects \texttt{FAILOVER} whenever any prerequisite is false; the scalar $Q$ cutoff becomes active only if graded/continuous readiness signals are introduced in future work.
+
+\begin{table}[t]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+\caption{Stage ablation on the RQ3 holdout set ($n=500$, seed 1,000,045).}
+\label{tab:ablation}
+\begin{tabularx}{\columnwidth}{Y r r r}
+\toprule
+Variant & \shortstack{Rubric\\(\%)} & \shortstack{Policy\\viol. (\%)} & \shortstack{Flipped\\vs. full}\\
+\midrule
+Full CloudGuardian (g1--g7) & 82.4 & 0.0 & 0\\
+w/o g3 dep. context ($k=0$) & 43.0 & 0.0 & 206\\
+w/o g4 scalar score ($Q=1.00$)$^\dagger$ & 82.4 & 0.0 & 0\\
+w/o g5 impact ($B=0.75$) & 72.6 & 0.0 & 100\\
+w/o g6 admissibility filter & 68.2 & 14.8 & 74\\
+w/o g4 + g5 + g6 filter & 41.0 & 37.0 & 254\\
+\bottomrule
+\multicolumn{4}{@{}l}{\tiny $^\dagger$Keeps binary prerequisite filter active (see text).}\\
+\end{tabularx}
+\end{table}
+
+Table~\ref{tab:sensitivity} perturbs each \textbf{g6} rule cutoff by $\pm 10\%$ individually and jointly on the same holdout set. Policy violations remain 0.0\% across all 11 settings. Agreement varies narrowly between 79.2\% and 84.8\% ($\pm 3.2$\,pp around 82.4\%), driven by the low-impact cutoff (0.35), where \texttt{g6}'s continuous threshold differs from the rubric's categorical \texttt{low\_criticality} rule. The failover-impact (0.60), readiness (0.65), and ambiguity-margin (0.04) cutoffs each change $\leq 4$ decisions and 0.0\,pp in agreement.
+
+\begin{table}[t]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+\caption{Cutoff sensitivity ($\pm 10\%$) on RQ3 holdout ($n=500$; all 0.0\% policy violations).}
+\label{tab:sensitivity}
+\begin{tabularx}{\columnwidth}{Y c r r}
+\toprule
+Perturbation & Value(s) & \shortstack{Rubric\\(\%)} & \shortstack{Flipped\\vs. def.}\\
+\midrule
+Default cutoffs & 0.35 / 0.60 / 0.65 / 0.04 & 82.4 & 0\\
+Low-impact $-10\%$ & 0.315 & 84.8 & 12\\
+Low-impact $+10\%$ & 0.385 & 79.2 & 20\\
+Failover-impact $-10\%$ & 0.540 & 82.4 & 2\\
+Failover-impact $+10\%$ & 0.660 & 82.4 & 4\\
+Readiness $\pm 10\%$ & 0.585 / 0.715 & 82.4 & 0\\
+Ambiguity margin $\pm 10\%$ & 0.036 / 0.044 & 82.4 & 0\\
+All cutoffs $-10\%$ & 0.315 / 0.540 / 0.585 / 0.036 & 84.8 & 14\\
+All cutoffs $+10\%$ & 0.385 / 0.660 / 0.715 / 0.044 & 79.2 & 24\\
+\bottomrule
+\end{tabularx}
+\end{table}
 
 \section{Discussion and Limitations}
 The experiment shows that the prototype's candidate coverage changes with the configured graph radius and that its deterministic decision rules respond to the modeled readiness, impact, and policy conditions. It does not establish why a resource failed: g3 is a transparent heuristic over generated stress and graph distance rather than formal causal discovery~\cite{ikram2022causal}. Likewise, RQ2/RQ3 expected actions are project-authored, and RQ3 reuses the same generator on a separate seed. The synthetic metrics and nominal intervals therefore support only controlled, simulator-specific observations.
