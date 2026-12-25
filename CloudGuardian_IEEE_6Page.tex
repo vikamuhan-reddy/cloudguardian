@@ -10,6 +10,14 @@
 \usetikzlibrary{arrows.meta,positioning}
 \newcolumntype{Y}{>{\raggedright\arraybackslash}X}
 
+\makeatletter
+\newcommand{\linebreakand}{%
+  \end{@IEEEauthorhalign}
+  \hfill\mbox{}\par
+  \mbox{}\hfill\begin{@IEEEauthorhalign}
+}
+\makeatother
+
 \title{CloudGuardian: Bounded, Explainable Decision Support for Cloud Incidents}
 
 \author{
@@ -24,7 +32,7 @@ mshobana@saveetha.ac.in}
 Saveetha Engineering College\\
 Chennai, India\\
 k.praveenkp2006@gmail.com}
-\and
+\linebreakand
 \IEEEauthorblockN{Vikamuhan Reddy}
 \IEEEauthorblockA{Dept. of AI \& ML\\
 Saveetha Engineering College\\
@@ -35,7 +43,7 @@ vikamuhannagi@outlook.com}
 \IEEEauthorblockA{Dept. of IT\\
 Saveetha Engineering College\\
 Chennai, India\\
-{\footnotesize pavithrasaravanakumar2005@gmail.com}}
+pavithrasaravanakumar2005@gmail.com}
 }
 
 \begin{document}
@@ -182,7 +190,7 @@ The main seeded dataset contains 500 scenarios generated from eight predefined f
 
 Across the main set, topology counts are 179 chain, 158 branching, and 163 fan-out. Labeled cause-distance counts are 62 at distance 0, 207 at distance 1, 56 at distance 2, 58 at distance 3, and 55 at distance 4. The generator stratifies eight family labels across the scenario index; variation within a family comes from seeded selections of graph shape, size, fault location, telemetry, and context. The cause label and expected action are held on the scenario object for evaluation; the pipeline receives resource state, graph context, recovery state, business context, and policy only.
 
-For g2, the prototype compares current target observations to fixed configured thresholds rather than estimating a distribution from historical time series. CPU warning/degraded/critical boundaries are 70/85/95\%; memory boundaries are 75/88/96\%; latency boundaries are 200/500/1000 ms; and error-rate boundaries are 1/5/10\%. The strongest metric state is combined with declared resource status. Consequently, this experiment evaluates threshold-state reasoning under generated measurement noise, not temporal anomaly detection, learned baselines, missing-signal handling, or log/trace semantic analysis.
+For g2, the prototype compares current target observations to these fixed configured thresholds rather than estimating a distribution from historical time series. The strongest metric state is combined with declared resource status. Consequently, this experiment evaluates threshold-state reasoning under generated measurement noise, not temporal anomaly detection, learned baselines, missing-signal handling, or log/trace semantic analysis.
 
 Four questions are examined. RQ1 varies $k$ over 0, 1, and 2 and measures whether the top-ranked candidate matches the labeled cause. Causes beyond $k$ remain misses, so this score combines context coverage and ranking. Wilson intervals~\cite{wilson1927} are nominal descriptive intervals over generated cases and do not account for shared generator structure. RQ2 evaluates six fixed cases against expected actions specified before observing the pipeline output; policy violations are checked separately from the decision module. RQ3 compares action agreement with a simulator-authored rubric on 500 cases generated with a different seed (1,000,045) and includes a simple fixed-rule comparator. This is seed-separated evaluation, not an independent dataset or train/test validation. RQ4 measures local traversal and complete-pipeline runtime at six graph sizes, with five warm-ups excluded and 30 measured repetitions per size.
 
