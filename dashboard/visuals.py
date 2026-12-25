@@ -950,13 +950,13 @@ def build_ablation_chart(ablation_df: pd.DataFrame) -> alt.Chart:
             for _, row in ablation_df.iterrows()
         ]
     )
-    return (
+    bars = (
         alt.Chart(melted)
         .mark_bar(cornerRadiusEnd=5)
         .encode(
             y=alt.Y("Variant:N", sort=order, title=None, axis=alt.Axis(labelLimit=260, labelFontSize=12)),
             yOffset="Metric:N",
-            x=alt.X("Value:Q", scale=alt.Scale(domain=[0, 100]), title="Share of 500 holdout scenarios (%)"),
+            x=alt.X("Value:Q", scale=alt.Scale(domain=[0, 108]), title="Share of 500 holdout scenarios (%)"),
             color=alt.Color(
                 "Metric:N",
                 scale=alt.Scale(
@@ -967,9 +967,18 @@ def build_ablation_chart(ablation_df: pd.DataFrame) -> alt.Chart:
             ),
             tooltip=["Variant:N", "Metric:N", alt.Tooltip("Value:Q", format=".1f"), "Flipped:Q"],
         )
-        .properties(height=320)
-        .configure_view(stroke=None)
     )
+    labels = (
+        alt.Chart(melted)
+        .mark_text(align="left", dx=4, fontWeight="bold", fontSize=10, color="#0F172A")
+        .encode(
+            y=alt.Y("Variant:N", sort=order, title=None),
+            yOffset="Metric:N",
+            x=alt.X("Value:Q", title=None),
+            text=alt.Text("Value:Q", format=".1f"),
+        )
+    )
+    return (bars + labels).properties(height=340, padding={"right": 26}).configure_view(stroke=None)
 
 
 def build_sensitivity_chart(sensitivity_df: pd.DataFrame) -> alt.Chart:
@@ -1005,14 +1014,14 @@ def build_sensitivity_chart(sensitivity_df: pd.DataFrame) -> alt.Chart:
     )
     labels = (
         alt.Chart(df)
-        .mark_text(align="left", dx=5, fontWeight="bold", fontSize=11, color="#0F172A")
+        .mark_text(align="right", dx=-8, fontWeight="bold", fontSize=11, color="#FFFFFF")
         .encode(
             y=alt.Y("variant:N", sort=order, title=None),
             x=alt.X("Pct:Q", title=None),
             text=alt.Text("Pct:Q", format=".1f"),
         )
     )
-    return (bars + rule + labels).properties(height=360, padding={"right": 28}).configure_view(stroke=None)
+    return (bars + rule + labels).properties(height=360, padding={"right": 16}).configure_view(stroke=None)
 
 
 def build_g6_decision_flow_html() -> str:
@@ -1039,7 +1048,7 @@ def build_g6_decision_flow_html() -> str:
         )
         if idx < len(steps) - 1:
             blocks.append('<div style="text-align:center; color:#64748B; font-size:0.95rem; line-height:1; margin:0.15rem 0;">↓</div>')
-    return '<div style="max-width:860px; margin:0.4rem 0 0.9rem 0;">' + "".join(blocks) + "</div>"
+    return '<div style="width:100%; margin:0.4rem 0 0.9rem 0;">' + "".join(blocks) + "</div>"
 
 
 def build_worked_trace_html(trace: dict) -> str:
