@@ -10,14 +10,6 @@
 \usetikzlibrary{arrows.meta,positioning}
 \newcolumntype{Y}{>{\raggedright\arraybackslash}X}
 
-\makeatletter
-\newcommand{\linebreakand}{%
-  \end{@IEEEauthorhalign}
-  \hfill\mbox{}\par
-  \mbox{}\hfill\begin{@IEEEauthorhalign}
-}
-\makeatother
-
 \title{CloudGuardian: Bounded, Explainable Decision Support for Cloud Incidents}
 
 \author{
@@ -25,25 +17,25 @@
 \IEEEauthorblockA{Dept. of CSE\\
 Saveetha Engineering College\\
 Chennai, India\\
-mshobana@saveetha.ac.in}
+{\scriptsize mshobana@saveetha.ac.in}}
 \and
 \IEEEauthorblockN{Praveen KP}
 \IEEEauthorblockA{Dept. of CSE\\
 Saveetha Engineering College\\
 Chennai, India\\
-k.praveenkp2006@gmail.com}
-\linebreakand
+{\scriptsize k.praveenkp2006@gmail.com}}
+\and
 \IEEEauthorblockN{Vikamuhan Reddy}
 \IEEEauthorblockA{Dept. of AI \& ML\\
 Saveetha Engineering College\\
 Chennai, India\\
-vikamuhannagi@outlook.com}
+{\scriptsize vikamuhannagi@outlook.com}}
 \and
 \IEEEauthorblockN{Pavithra S}
 \IEEEauthorblockA{Dept. of IT\\
 Saveetha Engineering College\\
 Chennai, India\\
-pavithrasaravanakumar2005@gmail.com}
+{\scriptsize pavithrasaravanakumar2005@gmail.com}}
 }
 
 \begin{document}
@@ -60,7 +52,7 @@ Cloud incident management, decision support, dependency graph, explainability, A
 \section{Introduction}
 Cloud services produce metrics, logs, traces, configuration changes, and operational events across interdependent resources. Monitoring and diagnosis help identify abnormal behavior, but incident response also requires deciding whether to scale, restart, fail over, roll back, monitor, or escalate. A defensible choice depends on technical evidence and dependency context as well as recovery prerequisites, business impact, and policy. These concerns become harder to reconcile across heterogeneous cloud environments~\cite{armbrust2010view,toosi2014survey}.
 
-CloudGuardian addresses this decision-support problem with a resource-centric, bounded, seven-stage reasoning pipeline. It is a simulation-based prototype, not a deployed multi-cloud platform, a new anomaly detector, a formal causal inference method, or an autonomous remediation system. Its contribution is the explicit composition of operational factors into an inspectable recommendation process.
+Surveys of AIOps failure management separate failure perception and diagnosis from downstream remediation decisions~\cite{notaro2021survey}. CloudGuardian addresses this decision-support problem with a resource-centric, bounded, seven-stage reasoning pipeline. It is a simulation-based prototype, not a deployed multi-cloud platform, a new anomaly detector, a formal causal inference method, or an autonomous remediation system. Its contribution is the explicit composition of operational factors into an inspectable recommendation process.
 
 This paper makes three contributions: (1) a formal, bounded-context decomposition of incident decision support; (2) a deterministic prototype in which evidence produced by the first stage feeds situation and cause-candidate reasoning; and (3) a reproducible synthetic evaluation of dependency-radius behavior, controlled contextual decisions, rubric agreement, and local execution time. The results are reported as simulator-specific measurements rather than estimates of real incident performance.
 
@@ -68,19 +60,19 @@ This paper makes three contributions: (1) a formal, bounded-context decompositio
 Cloud operations research spans anomaly detection, dependency-aware diagnosis, and decision support across heterogeneous infrastructure. Cloud computing surveys describe the diversity of service and deployment models that operational systems must accommodate~\cite{toosi2014survey}. The following work is most relevant to CloudGuardian's evidence, context, and decision boundaries.
 
 \subsection{Telemetry Anomaly Detection}
-Anomaly detection systems analyze operational signals to identify deviations from expected behavior. Donut, for example, uses an unsupervised variational autoencoder to detect anomalies in seasonal key performance indicators from web applications~\cite{donut}. Such approaches address the question of whether an observed signal is unusual, using models of time-series behavior that differ from fixed threshold classification. CloudGuardian's g2 currently uses configured per-metric thresholds and declared resource status; it does not reproduce Donut's learned temporal model, train on historical series, or claim equivalent detection performance. Rather, the threshold-derived state is one input to a broader decision process.
+Anomaly detection systems analyze operational signals to identify deviations from expected behavior. Donut, for example, uses an unsupervised variational autoencoder to detect anomalies in seasonal key performance indicators from web applications~\cite{donut}. Similarly, DeepLog models execution sequences in system logs with deep learning to detect and diagnose log anomalies~\cite{deeplog2017}. Such approaches address the question of whether an observed signal is unusual, using models of time-series or log behavior that differ from fixed threshold classification. CloudGuardian's g2 currently uses configured per-metric thresholds and declared resource status; it does not reproduce Donut's learned temporal model, train on historical series, or claim equivalent detection performance. Rather, the threshold-derived state is one input to a broader decision process.
 
 This distinction separates detection quality from response selection. Even a reliable anomaly signal does not by itself specify whether a resource should be restarted, scaled, failed over, or left under observation. CloudGuardian assumes a structured resource observation is available to its pipeline and studies how the system combines that observation with dependency and operational context. A future integration could consume outputs from a time-series detector without changing the conceptual downstream stages, but that interchangeability has not been experimentally evaluated here.
 
 \subsection{Dependency-Aware Root-Cause Analysis}
-MicroRCA localizes microservice performance issues by correlating service-level anomalies with infrastructure metrics~\cite{microrca}. CloudRanger likewise uses service dependency information to identify root causes in cloud-native systems~\cite{cloudranger}. Recent cloud-native RCA work continues to examine fault localization in complex application settings~\cite{zurkowski2024}. These studies motivate reasoning beyond the resource where an incident symptom first appears: a target's latency or error increase may be associated with stress in a connected dependency.
+Prior systems use service dependencies and causality graphs to localize performance faults. MonitorRank ranks root-cause candidates over service call graphs~\cite{kim2013rootcause}, and Sieve reduces redundant metrics while extracting cross-component dependencies for distributed troubleshooting~\cite{thalheim2017sieve}. CloudRanger uses service dependency information to identify root causes in cloud-native systems~\cite{cloudranger}, while CauseInfer constructs hierarchical causality graphs for end-to-end cloud performance diagnosis~\cite{chen2019causeinfer}. MicroRCA correlates service-level anomalies with infrastructure metrics~\cite{microrca}, and Ikram \textit{et al.} apply localized causal discovery by modeling failures as interventions~\cite{ikram2022causal}. Recent cloud-native RCA work continues to examine fault localization in complex application settings~\cite{zurkowski2024}. These studies motivate reasoning beyond the resource where an incident symptom first appears: a target's latency or error increase may be associated with stress in a connected dependency.
 
 CloudGuardian shares the use of dependency context but makes the neighborhood radius an explicit experimental parameter. It constructs a bounded set around a selected target and ranks observed resources using resource stress, status, and graph distance. This is deliberately narrower than claiming a new RCA algorithm. Unlike methods evaluated on operational traces or specific service systems, the present prototype uses simulated graphs and telemetry; its candidate ranking is a deterministic heuristic and its labels are generated within the same scenario framework. The RQ1 experiment therefore examines how the configured context affects access to injected candidates in this simulator, not comparative RCA performance against MicroRCA, CloudRanger, or production diagnosis systems.
 
 \subsection{From Diagnosis to Operational Decisions}
 The cited anomaly-detection and RCA studies provide techniques for recognizing unusual signals and localizing likely faults. CloudGuardian addresses a different composition question: after evidence and candidate causes are available, how can readiness conditions, business impact, and action restrictions be represented alongside the diagnosis when a recommendation is formed? Its seven stages separate these concerns so that a candidate cause does not automatically imply that intervention is safe or permitted.
 
-This positioning is complementary rather than exclusive. Existing operational platforms may incorporate recovery workflows, policies, or business priorities; the reviewed papers are not evidence that such capabilities are absent from all prior systems. CloudGuardian's contribution is to make these factors explicit in a resource-centric reasoning interface and to expose intermediate outputs for inspection. In the current implementation, g4 and g5 compute simple weighted scores, g6 applies a deterministic admissibility filter and ordered action rules, and g7 renders a template explanation. No provider-specific workflow engine, LLM-based action planner, or execution controller is evaluated. This narrower scope also defines the paper's evidence: the study demonstrates the behavior of an integrated simulation prototype, not superiority over the cited systems or validated improvement in operator outcomes.
+This positioning is complementary rather than exclusive. Existing operational platforms may incorporate recovery workflows, policies, or business priorities; the reviewed papers are not evidence that such capabilities are absent from all prior systems. CloudGuardian's contribution is to make these factors explicit in a resource-centric reasoning interface and to expose intermediate outputs for inspection. In the current implementation, g4 and g5 compute simple weighted scores, g6 applies a deterministic admissibility filter and ordered action rules, and g7 renders a template explanation. While recent surveys examine emerging LLM-based AIOps methods for incident analysis and remediation~\cite{zhang2025llmaiops}, no provider-specific workflow engine, LLM-based action planner, or execution controller is evaluated here. This narrower scope also defines the paper's evidence: the study demonstrates the behavior of an integrated simulation prototype, not superiority over the cited systems or validated improvement in operator outcomes.
 
 \section{CloudGuardian Framework}
 \subsection{Inputs and Bounded Context}
@@ -174,7 +166,7 @@ g7 Explanation & Decision and intermediate results & Template explanation; no ac
 \end{tabularx}
 \end{table}
 
-The table describes the implemented data path, not the full range of signals in the conceptual system model. The simulator provides structured metrics, resource status, graph relationships, target events, and contextual fields. Although the evidence interface can carry logs and events, the experiments do not include rich log corpora or trace spans for semantic analysis. Dependency edges are explicitly generated; discovery from cloud-provider configuration is outside scope.
+The table describes the implemented data path, not the full range of signals in the conceptual system model. The simulator provides structured metrics, resource status, graph relationships, target events, and contextual fields. Although the evidence interface can carry logs and events, the experiments do not include rich log corpora (e.g., as targeted by DeepLog~\cite{deeplog2017}) or trace spans for semantic analysis. Dependency edges are explicitly generated; discovery from cloud-provider configuration is outside scope.
 
 \subsection{Controlled Decision Trace}
 The RQ2 cases illustrate how context affects g6 while the synthetic incident remains controlled. For the safe, high-impact baseline, the recorded readiness score is 1.00 and impact score is 0.81. A standby is available, replication is healthy, migration is inactive, and failover is allowed. FAILOVER passes the admissibility checks and is selected because impact and readiness exceed the configured decision thresholds.
@@ -320,7 +312,7 @@ Resources & \shortstack{Traversal\\mean (ms)} & \shortstack{Full pipeline\\mean 
 At 500 resources, full-pipeline p50 was 3.889 ms and p95 was 4.890 ms. These are measurements of local simulated execution on one Windows 11/Python 3.14.5 environment, not cloud-service latency, production scalability, or concurrent-load performance.
 
 \section{Discussion and Limitations}
-The experiment shows that the prototype's candidate coverage changes with the configured graph radius and that its deterministic decision rules respond to the modeled readiness, impact, and policy conditions. It does not establish why a resource failed: g3 is a transparent heuristic over generated stress and graph distance. Likewise, RQ2/RQ3 expected actions are project-authored, and RQ3 reuses the same generator on a separate seed. The synthetic metrics and nominal intervals therefore support only controlled, simulator-specific observations.
+The experiment shows that the prototype's candidate coverage changes with the configured graph radius and that its deterministic decision rules respond to the modeled readiness, impact, and policy conditions. It does not establish why a resource failed: g3 is a transparent heuristic over generated stress and graph distance rather than formal causal discovery~\cite{ikram2022causal}. Likewise, RQ2/RQ3 expected actions are project-authored, and RQ3 reuses the same generator on a separate seed. The synthetic metrics and nominal intervals therefore support only controlled, simulator-specific observations.
 
 The framework is vendor-neutral at the internal representation and interface level; no cloud-provider adapters were evaluated. The prototype uses limited structured telemetry and does not test rich log/trace semantics, temporal causality, missing data, or evolving incidents. No operator study assesses explanation usefulness, and no production system or strong decision-capable external baseline was compared. Accordingly, real-world accuracy, causal validity, generalization, operational safety, and production scalability remain unverified. Future work should use independently authored or expert-annotated cases, diverse temporal telemetry and topologies, external decision baselines, and provider-integrated evaluation.
 
@@ -336,28 +328,49 @@ An appropriate next validation would preregister expected outcomes, obtain incid
 \section{Conclusion}
 CloudGuardian formalizes resource-centric cloud incident decision support as a bounded, seven-stage pipeline combining evidence, situation, candidate causes, recovery readiness, business impact, policy, and explanation. Its deterministic prototype and synthetic experiments demonstrate controlled behavior under the modeled conditions. Independent incident data and expert evaluation are needed before making claims about real operational effectiveness.
 
-\begin{thebibliography}{7}
+\begin{thebibliography}{14}
 
 \bibitem{armbrust2010view}
-M. Armbrust \textit{et al.}, ``A view of cloud computing,'' \textit{Communications of the ACM}, vol. 53, no. 4, pp. 50--58, 2010, doi: 10.1145/1721654.1721672.
+M. Armbrust \textit{et al.}, ``A view of cloud computing,'' \textit{Commun. ACM}, vol. 53, no. 4, pp. 50--58, Apr. 2010, doi: 10.1145/1721654.1721672.
 
 \bibitem{toosi2014survey}
-A. N. Toosi, R. N. Calheiros, and R. Buyya, ``Interconnected cloud computing environments: Challenges, taxonomy, and survey,'' \textit{ACM Computing Surveys}, vol. 47, no. 1, Art. no. 7, 2014, doi: 10.1145/2593512.
+A. N. Toosi, R. N. Calheiros, and R. Buyya, ``Interconnected cloud computing environments: Challenges, taxonomy, and survey,'' \textit{ACM Comput. Surv.}, vol. 47, no. 1, Art. no. 7, pp. 1--47, May 2014, doi: 10.1145/2593512.
+
+\bibitem{notaro2021survey}
+P. Notaro, J. Cardoso, and M. Gerndt, ``A survey of AIOps methods for failure management,'' \textit{ACM Trans. Intell. Syst. Technol.}, vol. 12, no. 6, Art. no. 81, pp. 1--45, Nov. 2021, doi: 10.1145/3483424.
 
 \bibitem{donut}
-H. Xu \textit{et al.}, ``Donut: Unsupervised anomaly detection via variational auto-encoder for seasonal KPIs in web applications,'' in \textit{Proc. The Web Conference}, 2018, pp. 187--196, doi: 10.1145/3178876.3185996.
+H. Xu \textit{et al.}, ``Donut: Unsupervised anomaly detection via variational auto-encoder for seasonal KPIs in web applications,'' in \textit{Proc. Web Conf. (WWW)}, 2018, pp. 187--196, doi: 10.1145/3178876.3185996.
 
-\bibitem{microrca}
-L. Wu, J. Tordsson, E. Elmroth, and O. Kao, ``MicroRCA: Root cause localization of performance issues in microservices,'' in \textit{Proc. IEEE/IFIP Network Operations and Management Symposium}, 2020, pp. 1--9, doi: 10.1109/NOMS47738.2020.9110353.
+\bibitem{deeplog2017}
+M. Du, F. Li, G. Zheng, and V. Srikumar, ``DeepLog: Anomaly detection and diagnosis from system logs through deep learning,'' in \textit{Proc. ACM SIGSAC Conf. Comput. Commun. Secur. (CCS)}, 2017, pp. 1285--1298.
+
+\bibitem{kim2013rootcause}
+M. Kim, R. Sumbaly, and S. Shah, ``Root cause detection in a service-oriented architecture,'' in \textit{Proc. ACM SIGMETRICS}, 2013, pp. 93--104.
+
+\bibitem{thalheim2017sieve}
+J. Thalheim \textit{et al.}, ``Sieve: Actionable insights from monitored metrics in distributed systems,'' in \textit{Proc. 18th ACM/IFIP/USENIX Middleware Conf.}, 2017, pp. 14--27, doi: 10.1145/3135974.3135977.
 
 \bibitem{cloudranger}
-P. Wang \textit{et al.}, ``CloudRanger: Root cause identification for cloud native systems,'' in \textit{Proc. IEEE/ACM International Symposium on Cluster, Cloud and Grid Computing}, 2018, pp. 492--502, doi: 10.1109/CCGRID.2018.00076.
+P. Wang \textit{et al.}, ``CloudRanger: Root cause identification for cloud native systems,'' in \textit{Proc. IEEE/ACM Int. Symp. Cluster, Cloud Grid Comput. (CCGRID)}, 2018, pp. 492--502, doi: 10.1109/CCGRID.2018.00076.
+
+\bibitem{chen2019causeinfer}
+P. Chen, Y. Qi, and D. Hou, ``CauseInfer: Automated end-to-end performance diagnosis with hierarchical causality graph in cloud environment,'' \textit{IEEE Trans. Services Comput.}, vol. 12, no. 2, pp. 214--230, Mar./Apr. 2019, doi: 10.1109/TSC.2016.2607739.
+
+\bibitem{microrca}
+L. Wu, J. Tordsson, E. Elmroth, and O. Kao, ``MicroRCA: Root cause localization of performance issues in microservices,'' in \textit{Proc. IEEE/IFIP Netw. Oper. Manage. Symp. (NOMS)}, 2020, pp. 1--9, doi: 10.1109/NOMS47738.2020.9110353.
+
+\bibitem{ikram2022causal}
+A. Ikram \textit{et al.}, ``Root cause analysis of failures in microservices through causal discovery,'' in \textit{Proc. Adv. Neural Inf. Process. Syst. (NeurIPS)}, 2022.
 
 \bibitem{zurkowski2024}
-B. \.Zurkowski and K. Zieli\'nski, ``Root cause analysis for cloud-native applications,'' \textit{IEEE Transactions on Cloud Computing}, vol. 12, no. 1, pp. 232--250, 2024, doi: 10.1109/TCC.2024.3358823.
+B. \.Zurkowski and K. Zieli\'nski, ``Root cause analysis for cloud-native applications,'' \textit{IEEE Trans. Cloud Comput.}, vol. 12, no. 1, pp. 232--250, Jan.--Mar. 2024, doi: 10.1109/TCC.2024.3358823.
+
+\bibitem{zhang2025llmaiops}
+L. Zhang \textit{et al.}, ``A survey of AIOps in the era of large language models,'' \textit{arXiv preprint arXiv:2507.12472}, 2025, doi: 10.48550/arXiv.2507.12472.
 
 \bibitem{wilson1927}
-E. B. Wilson, ``Probable inference, the law of succession, and statistical inference,'' \textit{Journal of the American Statistical Association}, vol. 22, no. 158, pp. 209--212, 1927, doi: 10.1080/01621459.1927.10502953.
+E. B. Wilson, ``Probable inference, the law of succession, and statistical inference,'' \textit{J. Amer. Statist. Assoc.}, vol. 22, no. 158, pp. 209--212, Jun. 1927, doi: 10.1080/01621459.1927.10502953.
 
 \end{thebibliography}
 
