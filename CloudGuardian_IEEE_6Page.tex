@@ -10,6 +10,19 @@
 \usetikzlibrary{arrows.meta,positioning}
 \newcolumntype{Y}{>{\raggedright\arraybackslash}X}
 
+% Compact camera-ready float, equation, and bibliography spacing
+\setlength{\textfloatsep}{5pt plus 2pt minus 2pt}
+\setlength{\floatsep}{4pt plus 1.5pt minus 1.5pt}
+\setlength{\intextsep}{4pt plus 1.5pt minus 1.5pt}
+\setlength{\abovecaptionskip}{2.5pt}
+\setlength{\belowcaptionskip}{1.5pt}
+\AtBeginDocument{%
+  \setlength{\abovedisplayskip}{3.5pt plus 1pt minus 1pt}%
+  \setlength{\belowdisplayskip}{3.5pt plus 1pt minus 1pt}%
+  \setlength{\abovedisplayshortskip}{2pt}%
+  \setlength{\belowdisplayshortskip}{2pt}%
+}
+
 \title{CloudGuardian: Bounded, Explainable Decision Support for Cloud Incidents}
 
 \author{
@@ -42,7 +55,7 @@ Chennai, India\\
 \maketitle
 
 \begin{abstract}
-Cloud incident response requires more than detecting an abnormal metric or ranking a likely fault: operators must also consider recovery readiness, business impact, and organizational policy before choosing a response. This paper presents CloudGuardian, a vendor-neutral operational reasoning framework that organizes these factors into seven inspectable stages: evidence extraction, situation assessment, bounded root-cause candidate ranking, recovery readiness, business impact, policy-constrained decision, and recommendation generation. A deterministic proof-of-concept implementation is evaluated in a seeded cloud-resource simulator, not on live cloud services. Across 500 synthetic scenarios, top-1 cause-candidate identification was 14.2\%, 61.4\%, and 74.2\% at dependency radii $k=0,1,2$, respectively. Six controlled decision cases matched their predeclared expected actions. On a separate-seed sample, decisions agreed with the simulator's action rubric in 82.4\% of cases, with no independently detected policy violations. These results demonstrate controlled prototype behavior only; they do not establish real-world accuracy, causal inference, generalization, or production scalability.
+Cloud incident response requires more than detecting an anomaly or ranking a fault: operators must weigh recovery readiness, business impact, and organizational policy before acting. We present \textit{CloudGuardian}, a vendor-neutral operational reasoning framework structured into seven inspectable stages: evidence extraction, situation assessment, bounded root-cause candidate ranking, recovery readiness, business impact, policy-constrained decision, and recommendation generation. A deterministic proof-of-concept prototype is evaluated in a seeded cloud-resource simulator, not on live cloud services. Across 500 synthetic scenarios, top-1 cause-candidate identification was 14.2\%, 61.4\%, and 74.2\% at dependency radii $k=0,1,2$, respectively. Six controlled cases matched their predeclared expected actions. On a separate-seed sample ($n=500$), decisions matched the simulator's action rubric in 82.4\% of cases with 0.0\% independently checked policy violations; ablation and $\pm 10\%$ cutoff-sensitivity analyses confirm that removing policy filtering introduces 14.8\% violations while all 11 perturbations retain 0.0\% violations. These results demonstrate controlled prototype behavior only—not real-world accuracy, causal inference, generalization, or production scalability.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -50,65 +63,50 @@ Cloud incident management, decision support, dependency graph, explainability, A
 \end{IEEEkeywords}
 
 \section{Introduction}
-Cloud services produce metrics, logs, traces, configuration changes, and operational events across interdependent resources. Monitoring and diagnosis help identify abnormal behavior, but incident response also requires deciding whether to scale, restart, fail over, roll back, monitor, or escalate. A defensible choice depends on technical evidence and dependency context as well as recovery prerequisites, business impact, and policy. These concerns become harder to reconcile across heterogeneous cloud environments~\cite{armbrust2010view,toosi2014survey}.
+Cloud services emit metrics, logs, traces, configuration changes, and events across interdependent resources. Monitoring and diagnosis flag abnormal behavior, yet response selection—scale, restart, fail over, roll back, monitor, or escalate—also depends on recovery prerequisites, business impact, and policy across heterogeneous cloud environments~\cite{armbrust2010view,toosi2014survey}.
 
-Surveys of AIOps failure management separate failure perception and diagnosis from downstream remediation decisions~\cite{notaro2021survey}. CloudGuardian addresses this decision-support problem with a resource-centric, bounded, seven-stage reasoning pipeline. It is a simulation-based prototype, not a deployed multi-cloud platform, a new anomaly detector, a formal causal inference method, or an autonomous remediation system. Its contribution is the explicit composition of operational factors into an inspectable recommendation process.
-
-This paper makes three contributions: (1) a formal, bounded-context decomposition of incident decision support; (2) a deterministic prototype in which evidence produced by the first stage feeds situation and cause-candidate reasoning; and (3) a reproducible synthetic evaluation of dependency-radius behavior, controlled contextual decisions, rubric agreement, and local execution time. The results are reported as simulator-specific measurements rather than estimates of real incident performance.
+AIOps failure-management surveys distinguish perception and diagnosis from downstream remediation decisions~\cite{notaro2021survey}. CloudGuardian addresses this decision-support composition with a resource-centric, bounded, seven-stage pipeline. It is a simulation-based proof-of-concept (PoC), not a deployed platform, learned anomaly detector, formal causal-inference method, or autonomous executor. Its contributions are: (1) a bounded-context decomposition of incident decision support; (2) a deterministic prototype where evidence from stage~g1 drives g2 and g3 and explanation g7 never alters action g6; and (3) a reproducible synthetic evaluation covering dependency radius, controlled decisions, rubric agreement, local runtime, stage ablation, and threshold sensitivity.
 
 \section{Related Work}
-Cloud operations research spans anomaly detection, dependency-aware diagnosis, and decision support across heterogeneous infrastructure. Cloud computing surveys describe the diversity of service and deployment models that operational systems must accommodate~\cite{toosi2014survey}. The following work is most relevant to CloudGuardian's evidence, context, and decision boundaries.
-
 \subsection{Telemetry Anomaly Detection}
-Anomaly detection systems analyze operational signals to identify deviations from expected behavior. Donut, for example, uses an unsupervised variational autoencoder to detect anomalies in seasonal key performance indicators from web applications~\cite{donut}. Similarly, DeepLog models execution sequences in system logs with deep learning to detect and diagnose log anomalies~\cite{deeplog2017}. Such approaches address the question of whether an observed signal is unusual, using models of time-series or log behavior that differ from fixed threshold classification. CloudGuardian's g2 currently uses configured per-metric thresholds and declared resource status; it does not reproduce Donut's learned temporal model, train on historical series, or claim equivalent detection performance. Rather, the threshold-derived state is one input to a broader decision process.
-
-This distinction separates detection quality from response selection. Even a reliable anomaly signal does not by itself specify whether a resource should be restarted, scaled, failed over, or left under observation. CloudGuardian assumes a structured resource observation is available to its pipeline and studies how the system combines that observation with dependency and operational context. A future integration could consume outputs from a time-series detector without changing the conceptual downstream stages, but that interchangeability has not been experimentally evaluated here.
+Unsupervised KPI detectors such as Donut use variational autoencoders to flag seasonal web-application anomalies~\cite{donut}, while DeepLog models system-log execution sequences with deep learning~\cite{deeplog2017}. Both ask whether a signal is unusual via learned temporal or sequence models. CloudGuardian's g2 currently uses configured thresholds and declared status rather than trained baselines; this cleanly separates signal detection from response selection, since even an accurate alert does not indicate whether scaling, restart, failover, or monitoring is safe. Future integrations could consume learned detector outputs without changing downstream stage contracts.
 
 \subsection{Dependency-Aware Root-Cause Analysis}
-Prior systems use service dependencies and causality graphs to localize performance faults. MonitorRank ranks root-cause candidates over service call graphs~\cite{kim2013rootcause}, and Sieve reduces redundant metrics while extracting cross-component dependencies for distributed troubleshooting~\cite{thalheim2017sieve}. CloudRanger uses service dependency information to identify root causes in cloud-native systems~\cite{cloudranger}, while CauseInfer constructs hierarchical causality graphs for end-to-end cloud performance diagnosis~\cite{chen2019causeinfer}. MicroRCA correlates service-level anomalies with infrastructure metrics~\cite{microrca}, and Ikram \textit{et al.} apply localized causal discovery by modeling failures as interventions~\cite{ikram2022causal}. Recent cloud-native RCA work continues to examine fault localization in complex application settings~\cite{zurkowski2024}. These studies motivate reasoning beyond the resource where an incident symptom first appears: a target's latency or error increase may be associated with stress in a connected dependency.
-
-CloudGuardian shares the use of dependency context but makes the neighborhood radius an explicit experimental parameter. It constructs a bounded set around a selected target and ranks observed resources using resource stress, status, and graph distance. This is deliberately narrower than claiming a new RCA algorithm. Unlike methods evaluated on operational traces or specific service systems, the present prototype uses simulated graphs and telemetry; its candidate ranking is a deterministic heuristic and its labels are generated within the same scenario framework. The RQ1 experiment therefore examines how the configured context affects access to injected candidates in this simulator, not comparative RCA performance against MicroRCA, CloudRanger, or production diagnosis systems.
+Prior work leverages dependency and causality graphs to localize performance faults. MonitorRank ranks candidates over service call graphs~\cite{kim2013rootcause}; Sieve reduces redundant metrics and extracts cross-component dependencies~\cite{thalheim2017sieve}; CloudRanger uses dependency information for cloud-native localization~\cite{cloudranger}; CauseInfer builds hierarchical causality graphs for end-to-end diagnosis~\cite{chen2019causeinfer}; MicroRCA correlates service anomalies with infrastructure metrics~\cite{microrca}; Ikram \textit{et al.} perform localized causal discovery modeling failures as interventions~\cite{ikram2022causal}; and recent cloud-native RCA studies continue targeting complex microservice faults~\cite{zurkowski2024}. CloudGuardian likewise uses dependency context but exposes neighborhood radius $k$ as an explicit parameter over simulated graphs and heuristic scores—deliberately narrower than claiming a new RCA algorithm or comparing directly against trace-evaluated systems.
 
 \subsection{From Diagnosis to Operational Decisions}
-The cited anomaly-detection and RCA studies provide techniques for recognizing unusual signals and localizing likely faults. CloudGuardian addresses a different composition question: after evidence and candidate causes are available, how can readiness conditions, business impact, and action restrictions be represented alongside the diagnosis when a recommendation is formed? Its seven stages separate these concerns so that a candidate cause does not automatically imply that intervention is safe or permitted.
-
-This positioning is complementary rather than exclusive. Existing operational platforms may incorporate recovery workflows, policies, or business priorities; the reviewed papers are not evidence that such capabilities are absent from all prior systems. CloudGuardian's contribution is to make these factors explicit in a resource-centric reasoning interface and to expose intermediate outputs for inspection. In the current implementation, g4 and g5 compute simple weighted scores, g6 applies a deterministic admissibility filter and ordered action rules, and g7 renders a template explanation. While recent surveys examine emerging LLM-based AIOps methods for incident analysis and remediation~\cite{zhang2025llmaiops}, no provider-specific workflow engine, LLM-based action planner, or execution controller is evaluated here. This narrower scope also defines the paper's evidence: the study demonstrates the behavior of an integrated simulation prototype, not superiority over the cited systems or validated improvement in operator outcomes.
+Whereas anomaly-detection and RCA methods target perception and localization, CloudGuardian explicitly composes readiness, business impact, and policy constraints alongside diagnosis before selecting an action. This positioning complements operational platforms rather than claiming they lack such controls. Here, g4--g5 compute weighted scores, g6 applies admissibility filtering plus ordered rules, and g7 renders deterministic templates. Although recent surveys explore LLM-assisted AIOps for incident analysis and remediation~\cite{zhang2025llmaiops}, no LLM planner, provider workflow engine, or execution controller is evaluated here.
 
 \section{CloudGuardian Framework}
 \subsection{Inputs and Bounded Context}
-Let the resource dependency graph be $\mathcal{G}=(\mathcal{V},\mathcal{E})$, with target resource $R_i\in\mathcal{V}$ where a possible incident is observed. For radius $k$, the context is
+Given directed dependency graph $\mathcal{G}=(\mathcal{V},\mathcal{E})$ and target resource $R_i\in\mathcal{V}$, the bounded context at radius $k$ is
 \begin{equation}
 \mathcal{N}_k(R_i)=\{R_j\in\mathcal{V}:
 \operatorname{dist}_{\mathcal{G}}(R_i,R_j)\leq k\}.
 \label{eq:neighborhood}
 \end{equation}
-The prototype represents resource metrics and status, business context, recovery conditions, policy flags, and directed dependency relationships. The simulator explicitly generates the graph; provider-specific discovery and live telemetry adapters are outside scope.
+The prototype models metrics, declared status, business context, recovery state, policy flags, and directed edges. The simulator generates $\mathcal{G}$ explicitly; live telemetry adapters and provider discovery are outside scope.
 
 \subsection{Seven-Stage Reasoning}
-Fig.~\ref{fig:pipeline} summarizes the framework. The prototype executes deterministic functions. Evidence extraction (g1) forms structured observations of the target and resources in its bounded neighborhood, including raw metric values, threshold-derived states, declared status, distance, relationships, and target events. Situation assessment (g2) classifies target CPU, memory, latency, and error rate using configured thresholds and combines these with declared status. It does not use a learned or historical baseline.
-
-Root-cause inference (g3) ranks observed resources using a heuristic score based on resource stress, status, distance, and a target-symptom discount when stressed dependencies are present. These scores are candidate-ranking scores, not causal probabilities. Recovery readiness (g4) scores standby availability, replication health, migration safety, and failover policy availability. Business impact (g5) combines criticality, affected-user fraction, transaction importance, and SLA severity.
-
-Decision intelligence (g6) first filters actions using policy and recovery prerequisites, then applies deterministic priority rules using situation severity, impact, readiness, and the leading candidate. Recommendation generation (g7) produces a template-based explanation using the decision and intermediate outputs; it does not alter the selected action. The implementation does not produce a calibrated confidence score and does not call an LLM.
+Fig.~\ref{fig:pipeline} outlines the deterministic pipeline. Evidence extraction (\textbf{g1}) collects normalized observations across $\mathcal{N}_k(R_i)$: raw metrics, threshold states, effective status, distances, edge relations, and target events. Situation assessment (\textbf{g2}) takes the maximum severity across target CPU, memory, latency, error rate, and declared status. Root-cause ranking (\textbf{g3}) orders stressed observations heuristically (not as causal probabilities). Recovery readiness (\textbf{g4}) scores standby, replication, migration safety, and failover policy. Business impact (\textbf{g5}) aggregates criticality, affected users, transaction importance, and SLA severity. Decision intelligence (\textbf{g6}) filters inadmissible actions first, then applies ordered priority rules. Explanation (\textbf{g7}) emits a template rationale for the already-selected action without modifying it or calling an LLM. Table~\ref{tab:contracts} lists stage contracts.
 
 \begin{figure*}[t]
 \centering
 \begin{tikzpicture}[
-  stage/.style={draw, rounded corners=2pt, align=center, text width=0.78in,
-    minimum height=0.62in, inner sep=3pt, font=\small},
-  context/.style={draw, rounded corners=2pt, align=center, text width=6.65in,
-    minimum height=0.34in, inner sep=3pt, font=\small},
-  flow/.style={-{Latex[length=2mm]}, thick}
+  stage/.style={draw, rounded corners=2pt, align=center, text width=0.80in,
+    minimum height=0.44in, inner sep=2pt, font=\scriptsize},
+  context/.style={draw, rounded corners=2pt, align=center, text width=6.72in,
+    minimum height=0.25in, inner sep=2pt, font=\scriptsize},
+  flow/.style={-{Latex[length=1.8mm]}, semithick}
 ]
-\node[context] (input) {Target resource and bounded dependency observations
-  $\mathcal{N}_k(R_i)$};
-\node[stage, below=0.42in of input, xshift=-2.7in] (g1) {\textbf{g1}\\Evidence};
-\node[stage, right=0.10in of g1] (g2) {\textbf{g2}\\Situation};
-\node[stage, right=0.10in of g2] (g3) {\textbf{g3}\\Cause candidates};
-\node[stage, right=0.10in of g3] (g4) {\textbf{g4}\\Readiness};
-\node[stage, right=0.10in of g4] (g5) {\textbf{g5}\\Business impact};
-\node[stage, right=0.10in of g5] (g6) {\textbf{g6}\\Policy decision};
-\node[stage, right=0.10in of g6] (g7) {\textbf{g7}\\Explanation};
+\node[context] (input) {Target resource and bounded dependency observations $\mathcal{N}_k(R_i)$};
+\node[stage, below=0.20in of input, xshift=-2.88in] (g1) {\textbf{g1} Evidence};
+\node[stage, right=0.09in of g1] (g2) {\textbf{g2} Situation};
+\node[stage, right=0.09in of g2] (g3) {\textbf{g3} Cause rank};
+\node[stage, right=0.09in of g3] (g4) {\textbf{g4} Readiness};
+\node[stage, right=0.09in of g4] (g5) {\textbf{g5} Impact};
+\node[stage, right=0.09in of g5] (g6) {\textbf{g6} Policy dec.};
+\node[stage, right=0.09in of g6] (g7) {\textbf{g7} Explain};
 \draw[flow] (input.south) -- (g1.north);
 \draw[flow] (g1.east) -- (g2.west);
 \draw[flow] (g2.east) -- (g3.west);
@@ -117,12 +115,34 @@ Decision intelligence (g6) first filters actions using policy and recovery prere
 \draw[flow] (g5.east) -- (g6.west);
 \draw[flow] (g6.east) -- (g7.west);
 \end{tikzpicture}
-\caption{CloudGuardian's resource-centric pipeline. Recovery, business, and policy context informs g4--g6. Candidate scores are heuristic; g7 explains but does not execute or change the selected action.}
+\caption{CloudGuardian's seven-stage pipeline. Recovery, business, and policy context informs g4--g6; g7 explains g6's action without altering or executing it.}
 \label{fig:pipeline}
 \end{figure*}
 
+\begin{table}[t]
+\centering
+\caption{Implemented stage contracts (ground-truth labels excluded).}
+\label{tab:contracts}
+\scriptsize
+\setlength{\tabcolsep}{2pt}
+\renewcommand{\arraystretch}{0.92}
+\begin{tabularx}{\columnwidth}{>{\raggedright\arraybackslash}p{0.56in} p{0.92in} Y}
+\toprule
+Stage & Input & Output / role\\
+\midrule
+g1 Evidence & Target, $\mathcal{N}_k$, distances, recovery & Observations, metric states, edges, events\\
+g2 Situation & g1 target observation & State: normal/warning/degraded/critical\\
+g3 Candidates & g1 bounded observations & Ranked heuristic scores and distances\\
+g4 Readiness & Recovery + failover policy & Weighted score $Q$ and binary factors\\
+g5 Impact & Business context & Weighted score $B$ and impact level\\
+g6 Decision & g2--g5, recovery, policy & Admissible set, action, rejection reasons\\
+g7 Explain & g2--g6 outputs & Template text; no action execution\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
 \subsection{Scoring and Decision Semantics}
-For each observation $R_j$ supplied by g1, g3 computes a bounded stress indicator
+For each observation $R_j$ from g1, g3 computes bounded stress
 \begin{equation}
 \begin{aligned}
 s_j={}&0.45\min(c_j/100,1)+0.30\min(m_j/100,1)\\
@@ -130,66 +150,34 @@ s_j={}&0.45\min(c_j/100,1)+0.30\min(m_j/100,1)\\
 \end{aligned}
 \label{eq:stress}
 \end{equation}
-where $c_j$, $m_j$, $\ell_j$, and $e_j$ denote CPU percent, memory percent, latency in ms, and error rate percent. Observations with NORMAL status and $s_j<0.55$ are omitted from the candidate list. For retained observations, let $b_j$ be a status bonus (0, 0.05, 0.15, or 0.25 for NORMAL through CRITICAL), and let $d_j$ be the graph distance from the target. The score is
+with CPU $c_j$ (\%), memory $m_j$ (\%), latency $\ell_j$ (ms), and error rate $e_j$ (\%). NORMAL observations with $s_j<0.55$ are omitted. Using status bonus $b_j\in\{0,0.05,0.15,0.25\}$ (NORMAL--CRITICAL) and distance $d_j$, the heuristic ranking score is
 \begin{equation}
 r_j=\operatorname{clip}_{[0,1]}
 \left((s_j+b_j)\frac{1}{1+0.05d_j}\delta_j\right),
 \label{eq:candidate}
 \end{equation}
-where $\delta_j=0.65$ for the target only when a dependency is stressed and target CPU and memory remain below their degraded thresholds; otherwise $\delta_j=1$. Candidates are ordered by descending $r_j$, with resource identifier as a deterministic tie-break. The score is a heuristic ranking value, not a calibrated probability.
+where $\delta_j=0.65$ only on the target when a dependency is stressed and target CPU and memory stay below degraded thresholds (else $\delta_j=1$). Ties break by resource ID.
 
-Readiness is the weighted sum $Q=0.35q_s+0.25q_r+0.20q_m+0.20q_p$, where the binary terms denote standby availability, healthy replication, no migration in progress, and failover policy availability. Impact is $B=0.40w+0.25u+0.20x+0.15v$, where $w$ is mapped criticality, and $u$, $x$, and $v$ are the affected-user fraction, transaction importance, and SLA severity, each clamped to $[0,1]$. The criticality mapping is LOW=0.25, MEDIUM=0.50, HIGH=0.75, CRITICAL=1.00.
+Readiness is $Q=0.35q_s+0.25q_r+0.20q_m+0.20q_p$ over binary flags (standby available, replication healthy, no migration, failover allowed). Impact is $B=0.40w+0.25u+0.20x+0.15v$, where $w\in\{0.25,0.50,0.75,1.00\}$ maps LOW--CRITICAL and $u$, $x$, and $v$ denote affected-user fraction, transaction importance, and SLA severity in $[0,1]$.
 
-The g6 admissibility filter rejects an action disallowed by an allow-list or action-specific policy. FAILOVER additionally requires a standby, healthy replication, and no active migration; SCALE and ROLLBACK require their corresponding recovery resources. Among admissible actions, the implementation applies ordered rules: NORMAL selects NO\_ACTION; WARNING selects MONITOR; impact below 0.35 selects MONITOR; near-tied degraded/critical candidates select ESCALATE; a target-leading cause selects RESTART; otherwise high impact ($B\geq0.60$) with readiness ($Q\geq0.65$) permits FAILOVER; remaining choices prefer SCALE, then available ROLLBACK, RESTART, ESCALATE, and MONITOR. If no admissible default remains, the pipeline raises an error. This explicit rule order—not a mathematical optimization over actions—is the selector used in the prototype.
-
-\subsection{Stage Contracts and Data Boundaries}
-Table~\ref{tab:contracts} specifies the inputs and outputs of the implemented stages. Two boundaries are important. First, g1 assembles target and bounded-neighborhood observations before g2 and g3; g2 reads the target observation, whereas g3 can rank only resources included in the evidence. Second, simulator labels are held for evaluation and are not inputs to the reasoning stages.
-
-\begin{table}[t]
-\centering
-\caption{Implemented stage contracts.}
-\label{tab:contracts}
-\scriptsize
-\setlength{\tabcolsep}{2pt}
-\begin{tabularx}{\columnwidth}{>{\raggedright\arraybackslash}p{0.62in} p{0.90in} Y}
-\toprule
-Stage & Input & Output / role\\
-\midrule
-g1 Evidence & Target, bounded resources, distances, recovery facts & Structured observations, metric states, graph relations, target events\\
-g2 Situation & g1 target observation & Target state: normal, warning, degraded, critical\\
-g3 Candidates & g1 bounded observations & Ranked resources with heuristic scores and distances\\
-g4 Readiness & Recovery context and failover policy & Weighted score and component factors\\
-g5 Impact & Business context & Weighted impact score and level\\
-g6 Decision & Situation, candidates, readiness, impact, recovery, policy & Admissible actions, selected action, factors, rejection reasons\\
-g7 Explanation & Decision and intermediate results & Template explanation; no action execution\\
-\bottomrule
-\end{tabularx}
-\end{table}
-
-The table describes the implemented data path, not the full range of signals in the conceptual system model. The simulator provides structured metrics, resource status, graph relationships, target events, and contextual fields. Although the evidence interface can carry logs and events, the experiments do not include rich log corpora (e.g., as targeted by DeepLog~\cite{deeplog2017}) or trace spans for semantic analysis. Dependency edges are explicitly generated; discovery from cloud-provider configuration is outside scope.
-
-\subsection{Controlled Decision Trace}
-The RQ2 cases illustrate how context affects g6 while the synthetic incident remains controlled. For the safe, high-impact baseline, the recorded readiness score is 1.00 and impact score is 0.81. A standby is available, replication is healthy, migration is inactive, and failover is allowed. FAILOVER passes the admissibility checks and is selected because impact and readiness exceed the configured decision thresholds.
-
-In the standby-unavailable case, that recovery prerequisite changes while the high-impact incident remains. Readiness falls to 0.65, FAILOVER is rejected, and the selected action becomes SCALE. In the low-impact case, impact is 0.2075, below the 0.35 intervention threshold, so the selected action is MONITOR. The remaining fixed cases disallow failover through policy, unhealthy replication, or active migration; each produces SCALE under the available alternatives.
+Fig.~\ref{fig:g6flow} depicts g6: admissibility filtering rejects actions forbidden by policy, allow-list, or missing prerequisites (\texttt{FAILOVER} needs standby, healthy replication, and no migration; \texttt{SCALE} and \texttt{ROLLBACK} need their respective capacities). Ordered rules then select the action directly—not via scalar optimization—and raise an error if no admissible default exists.
 
 \begin{figure}[t]
 \centering
 \begin{tikzpicture}[
-  node distance=0.22in,
-  box/.style={draw, rounded corners=2pt, align=center, text width=2.85in,
-    minimum height=0.28in, inner sep=2.5pt, font=\scriptsize},
-  gate/.style={draw, rounded corners=2pt, align=center, text width=2.85in,
-    fill=gray!10, minimum height=0.30in, inner sep=2.5pt, font=\scriptsize},
-  flow/.style={-{Latex[length=1.8mm]}, semithick}
+  box/.style={draw, rounded corners=2pt, align=center, text width=3.12in,
+    minimum height=0.20in, inner sep=1.8pt, font=\scriptsize},
+  gate/.style={draw, rounded corners=2pt, align=center, text width=3.12in,
+    fill=gray!10, minimum height=0.22in, inner sep=1.8pt, font=\scriptsize},
+  flow/.style={-{Latex[length=1.5mm]}, semithick}
 ]
-\node[gate] (f0) {\textbf{Admissibility Filter:} reject actions blocked by policy, allow-list, standby/replication/migration, scaling, or rollback prerequisites};
-\node[box, below=0.14in of f0] (r1) {Severity = NORMAL $\rightarrow$ \texttt{NO\_ACTION};\; WARNING $\rightarrow$ \texttt{MONITOR}};
-\node[box, below=0.11in of r1] (r2) {Business impact $B < 0.35$ $\rightarrow$ \texttt{MONITOR}};
-\node[box, below=0.11in of r2] (r3) {Top-2 DEGRADED/CRITICAL gap $\leq 0.04$ $\rightarrow$ \texttt{ESCALATE}};
-\node[box, below=0.11in of r3] (r4) {Top candidate = target resource $\rightarrow$ \texttt{RESTART}};
-\node[box, below=0.11in of r4] (r5) {\texttt{FAILOVER} admissible $\wedge$ $B \geq 0.60$ $\wedge$ $Q \geq 0.65$ $\rightarrow$ \texttt{FAILOVER}};
-\node[box, below=0.11in of r5] (r6) {Fallback order: \texttt{SCALE} $\rightarrow$ \texttt{ROLLBACK} $\rightarrow$ \texttt{RESTART} $\rightarrow$ \texttt{ESCALATE} $\rightarrow$ \texttt{MONITOR}};
+\node[gate] (f0) {\textbf{Admissibility Filter:} block policy, allow-list, or prerequisite violations};
+\node[box, below=0.07in of f0] (r1) {NORMAL $\rightarrow$ \texttt{NO\_ACTION};\; WARNING $\rightarrow$ \texttt{MONITOR}};
+\node[box, below=0.06in of r1] (r2) {Impact $B < 0.35$ $\rightarrow$ \texttt{MONITOR}};
+\node[box, below=0.06in of r2] (r3) {Top-2 DEGRADED/CRITICAL gap $\leq 0.04$ $\rightarrow$ \texttt{ESCALATE}};
+\node[box, below=0.06in of r3] (r4) {Top candidate = target $\rightarrow$ \texttt{RESTART}};
+\node[box, below=0.06in of r4] (r5) {\texttt{FAILOVER} admissible $\wedge$ $B\geq 0.60$ $\wedge$ $Q\geq 0.65$ $\rightarrow$ \texttt{FAILOVER}};
+\node[box, below=0.06in of r5] (r6) {Fallback: \texttt{SCALE} $\rightarrow$ \texttt{ROLLBACK} $\rightarrow$ \texttt{RESTART} $\rightarrow$ \texttt{ESCALATE} $\rightarrow$ \texttt{MONITOR}};
 \draw[flow] (f0.south) -- (r1.north);
 \draw[flow] (r1.south) -- (r2.north);
 \draw[flow] (r2.south) -- (r3.north);
@@ -197,84 +185,75 @@ In the standby-unavailable case, that recovery prerequisite changes while the hi
 \draw[flow] (r4.south) -- (r5.north);
 \draw[flow] (r5.south) -- (r6.north);
 \end{tikzpicture}
-\caption{Deterministic \textbf{g6} action selector: hard admissibility filtering executes before ordered priority rules. If no rule yields an admissible action, an error is raised.}
+\caption{Deterministic g6 flow: hard admissibility filtering runs before ordered rules.}
 \label{fig:g6flow}
 \end{figure}
 
-This trace shows how to inspect the inputs, gates, and outputs of the deterministic decision rules. Fig.~\ref{fig:g6flow} summarizes the exact \textbf{g6} filter-then-prioritize flow, and Table~\ref{tab:trace} prints one complete end-to-end execution (\texttt{B\_standby\_unavailable}, seed 42, $k=2$) to make the \textbf{g1}--\textbf{g7} data boundary concrete. It is not a universal recommendation that these are optimal actions in an operational cloud. The six expected actions were authored for the experiment; the result verifies conformity to those cases rather than an expert judgment of action quality.
+\subsection{Data Boundaries and Worked End-to-End Trace}
+Stage g1 passes one normalized evidence object to g2 and g3; g3 cannot rank nodes outside $\mathcal{N}_k(R_i)$. Simulator ground-truth labels are held solely for evaluation. Although the schema includes logs and events, experiments do not evaluate rich log corpora (e.g., as targeted by DeepLog~\cite{deeplog2017}) or trace spans. Table~\ref{tab:trace} prints one full worked trace (\texttt{B\_standby\_unavailable}, seed 42, $k=2$) illustrating exact g1--g7 inspectability.
 
-\begin{table}[t]
+\begin{table*}[t]
 \centering
-\caption{Worked end-to-end trace: \texttt{B\_standby\_unavailable} (seed 42, $k=2$).}
+\caption{Worked end-to-end trace: RQ2 Case \texttt{B\_standby\_unavailable} (seed 42, $k=2$, independent policy violation = False).}
 \label{tab:trace}
 \scriptsize
-\setlength{\tabcolsep}{2.5pt}
-\begin{tabularx}{\columnwidth}{>{\raggedright\arraybackslash}p{0.62in} Y}
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{0.90}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.68in} Y}
 \toprule
-Stage & Observed Structured Output / Rendered Text\\
+Stage & Observed Structured Output / Rendered Explanation\\
 \midrule
-Input & Target \texttt{target-000} (CPU 54.7\%, mem 54.4\%, latency 940.8\,ms, err 7.08\%); \texttt{standby=False}, \texttt{replication=True}, \texttt{migration=False}, \texttt{failover\_allowed=True}, crit \texttt{HIGH} (0.85/0.85/0.85).\\
-g1 Evidence & 11 nodes in $\mathcal{N}_2$; 1 abnormal dependency (\texttt{resource-001}: CPU 96.8\%, mem 87.0\%, lat 222.1\,ms, err 5.70\%, \texttt{CRITICAL}).\\
-g2 Situation & \texttt{DEGRADED} (\texttt{latency\_ms}, \texttt{error\_rate} degraded).\\
-g3 Ranking & \#1 \texttt{resource-001} = 0.9875 ($d=1$);\; \#2 \texttt{target-000} = 0.5012 ($d=0$, $\delta=0.65$).\\
-g4 Readiness & $Q = 0.65$ (standby=0, repl=1, no\_mig=1, policy=1).\\
-g5 Impact & $B = 0.81$ (\texttt{HIGH}; crit 0.75, users/tx/SLA 0.85).\\
-g6 Decision & Rejected: \{\texttt{FAILOVER}: \texttt{STANDBY\_UNAVAILABLE}\};\; Admissible: \{\texttt{NO\_ACTION}, \texttt{MONITOR}, \texttt{SCALE}, \texttt{RESTART}, \texttt{ROLLBACK}, \texttt{ESCALATE}\};\; Selected: \textbf{\texttt{SCALE}} (diag. score 0.6660; policy viol. = False).\\
+Input & Target \texttt{target-000} (CPU 54.7\%, mem 54.4\%, latency 940.8\,ms, err 7.08\%); \texttt{standby=False}, \texttt{replication=True}, \texttt{migration=False}, \texttt{failover\_allowed=True}, criticality \texttt{HIGH} (0.85/0.85/0.85).\\
+g1 Evidence & 11 nodes examined in $\mathcal{N}_2$; 1 abnormal dependency: \texttt{resource-001} (CPU 96.8\%, mem 87.0\%, lat 222.1\,ms, err 5.70\%, declared \texttt{CRITICAL}).\\
+g2 Situation & \texttt{DEGRADED} (\texttt{latency\_ms} and \texttt{error\_rate} degraded; declared status \texttt{NORMAL} overridden by observed metrics).\\
+g3 Ranking & \#1 \texttt{resource-001} $= 0.9875$ ($d=1$, \texttt{CRITICAL});\quad \#2 \texttt{target-000} $= 0.5012$ ($d=0$, \texttt{DEGRADED}, symptom discount $\delta=0.65$).\\
+g4 \& g5 & Readiness $Q = 0.65$ (standby$=0$, repl$=1$, no\_mig$=1$, policy$=1$);\quad Business impact $B = 0.81$ (\texttt{HIGH}; crit $0.75$, users/tx/SLA $0.85$).\\
+g6 Decision & Rejected: \{\texttt{FAILOVER}: \texttt{STANDBY\_UNAVAILABLE}\};\quad Admissible: \{\texttt{NO\_ACTION}, \texttt{MONITOR}, \texttt{SCALE}, \texttt{RESTART}, \texttt{ROLLBACK}, \texttt{ESCALATE}\};\quad Selected: \textbf{\texttt{SCALE}} (diag.\ score $0.6660$).\\
 g7 Explain & ``Recommended Action: SCALE. Reason: The target situation is degraded. The leading root-cause candidate is resource-001. Recovery readiness is 0.65 and business impact is high (0.81). Some actions were excluded: FAILOVER (standby unavailable).''\\
 \bottomrule
 \end{tabularx}
-\end{table}
+\end{table*}
 
 \section{Prototype and Experimental Method}
-The prototype is implemented in Python with NetworkX-based graph operations. It has no cloud-provider API integration, external operational data, trained model, or autonomous action execution. Situation thresholds are configured for CPU (70/85/95\%), memory (75/88/96\%), latency (200/500/1000 ms), and error rate (1/5/10\%) at warning/degraded/critical levels.
+The Python/NetworkX prototype uses warning/degraded/critical thresholds of 70/85/95\% (CPU), 75/88/96\% (memory), 200/500/1000\,ms (latency), and 1/5/10\% (error rate), with no cloud APIs, trained models, or live remediation.
 
-The main seeded dataset contains 500 scenarios generated from eight predefined families: 438 have a labeled cause and 62 are healthy/no-cause cases. Scenarios use chain, branching, or fan-out graphs of 6--14 resources; labeled cause distances range from zero to four hops. Telemetry includes seeded measurement noise, and business, recovery, and policy fields vary. These rows are simulator-generated cases, not 500 independently collected incidents. Ground-truth fields are retained for evaluation and are not passed into the g1--g7 reasoning functions.
+The main seeded dataset comprises 500 synthetic scenarios across eight families (438 labeled-cause, 62 healthy/no-cause). Graphs vary across chain (179), branching (158), and fan-out (163) topologies of 6--14 nodes, with seeded measurement noise and varied business, recovery, and policy fields. Labeled cause distances are 62 ($d=0$), 207 ($d=1$), 56 ($d=2$), 58 ($d=3$), and 55 ($d=4$).
 
-Across the main set, topology counts are 179 chain, 158 branching, and 163 fan-out. Labeled cause-distance counts are 62 at distance 0, 207 at distance 1, 56 at distance 2, 58 at distance 3, and 55 at distance 4. The generator stratifies eight family labels across the scenario index; variation within a family comes from seeded selections of graph shape, size, fault location, telemetry, and context. The cause label and expected action are held on the scenario object for evaluation; the pipeline receives resource state, graph context, recovery state, business context, and policy only.
+We evaluate five aspects: \textbf{RQ1} measures top-1 cause-label recovery at $k\in\{0,1,2\}$ over all 438 labeled cases (causes beyond $k$ count as misses); \textbf{RQ2} tests six fixed context-toggle cases against predeclared expected actions; \textbf{RQ3} measures exact agreement with a simulator-authored rubric on a separate-seed sample (seed 1,000,045, $n=500$) versus a handcrafted fixed-rule baseline (anomaly-only outputs \texttt{ALERT}/\texttt{NO\_ALERT} and is scored separately on incident-presence detection); \textbf{RQ4} times prebuilt traversal and full-pipeline execution (including graph reconstruction) on chains of 10--500 nodes (5 warm-ups excluded, 30 repetitions); and \textbf{ablation/sensitivity} disables individual stages and perturbs g6 cutoffs by $\pm 10\%$ on the RQ3 holdout set.
 
-For g2, the prototype compares current target observations to these fixed configured thresholds rather than estimating a distribution from historical time series. The strongest metric state is combined with declared resource status. Consequently, this experiment evaluates threshold-state reasoning under generated measurement noise, not temporal anomaly detection, learned baselines, missing-signal handling, or log/trace semantic analysis.
-
-Four questions are examined. RQ1 varies $k$ over 0, 1, and 2 and measures whether the top-ranked candidate matches the labeled cause. Causes beyond $k$ remain misses, so this score combines context coverage and ranking. Wilson intervals~\cite{wilson1927} are nominal descriptive intervals over generated cases and do not account for shared generator structure. RQ2 evaluates six fixed cases against expected actions specified before observing the pipeline output; policy violations are checked separately from the decision module. RQ3 compares action agreement with a simulator-authored rubric on 500 cases generated with a different seed (1,000,045) and includes a simple fixed-rule comparator. This is seed-separated evaluation, not an independent dataset or train/test validation. RQ4 measures local traversal and complete-pipeline runtime at six graph sizes, with five warm-ups excluded and 30 measured repetitions per size.
-
-\subsection{Metrics and Repeatability}
-For each incident scenario with a cause label, top-1 is one when the first ranked resource equals that label and zero otherwise; the denominator is 438 at each tested radius. A cause outside $\mathcal{N}_k(R_i)$ remains a miss, while healthy scenarios are excluded from this accuracy denominator and separately counted for false attribution. The reported Wilson intervals summarize binomial proportions under a working independence assumption; because scenarios share a generator and family structure, their nominal coverage should not be interpreted as population confidence.
-
-For RQ2 and RQ3, action agreement is exact string equality between the observed action and the fixed synthetic expected action. Policy violation is evaluated from the emitted action and scenario input constraints by a separate checker, rather than from g6's explanation of rejected actions. The RQ3 fixed-rule baseline is a simple handcrafted rule set, not a state-of-the-art system; anomaly-only predicts incident presence and has no action output. Its detection accuracy is therefore kept separate from action agreement.
-
-For RQ4, each graph size uses a generated chain graph and fixed traversal radius $k=2$. The full-pipeline timer includes construction of the reasoning graph and pipeline execution; traversal-only timing operates on a prebuilt graph. Five initial calls are discarded and 30 runs are summarized by mean, standard deviation, median, and p95. The small number of timing repetitions and single-host setting make the tail estimates descriptive. Reproduction uses the project experiment runner with seed 42, 500 main scenarios, 30 RQ4 repetitions, and five warm-ups; the runner first executes the 31 unit/regression tests and regenerates all tables, figures, and the worked trace. The recorded environment is Windows 11, Python 3.14.5, and NetworkX 3.7. \textbf{Artifact availability:} the Python/NetworkX simulator, scenario seeds (42 and 1,000,045), Streamlit visual explainer dashboard, and test suite are maintained at \url{https://github.com/vikamuhan-reddy/cloudguardian}.
+Policy violations are checked independently from emitted actions and raw constraints—never from g6's own rejection list. Reported Wilson 95\% intervals~\cite{wilson1927} are nominal descriptive summaries (scenarios share a generator). The experiment runner executes 31 unit/regression tests before regenerating all artifacts on Windows~11, Python~3.14.5, and NetworkX~3.7. \textbf{Artifact availability:} source code, seeds (42 and 1,000,045), tests, and the interactive Streamlit dashboard are available at \url{https://github.com/vikamuhan-reddy/cloudguardian}.
 
 \section{Experimental Results}
 \subsection{RQ1: Bounded Dependency Context}
-Table~\ref{tab:rq1} reports top-1 identification among the 438 labeled-cause cases. Top-1 and top-3 coincide in this experiment, so only top-1 is shown. Mean resources examined is over all 500 scenarios.
+Table~\ref{tab:rq1} summarizes top-1 identification ($n=438$ labeled cases; top-1 equals top-3 here) and mean nodes examined ($n=500$). Table~\ref{tab:distance} stratifies by true cause distance: the heuristic ranks the injected cause first whenever it lies within $\mathcal{N}_k(R_i)$ and misses every cause beyond $k$. Thus, aggregate accuracy reflects the sampled distance distribution and bounded coverage, not unrestricted RCA performance.
 
-\begin{table}[t]
+\begin{table*}[t]
 \centering
-\caption{RQ1: Candidate identification by dependency radius.}
+\begin{minipage}[t]{0.47\textwidth}
+\centering
+\caption{RQ1: Candidate identification by radius ($n=438$ labeled).}
 \label{tab:rq1}
-\small
-\setlength{\tabcolsep}{4pt}
-\begin{tabularx}{\columnwidth}{c c c Y}
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\renewcommand{\arraystretch}{0.92}
+\begin{tabular}{c c c c}
 \toprule
-$k$ & \shortstack{Top-1\\(\%)} & \shortstack{Wilson 95\% CI\\(\%)} & \shortstack{Resources\\examined}\\
+$k$ & Top-1 (\%) & Wilson 95\% CI (\%) & Nodes examined\\
 \midrule
-0 & 14.2\% & 11.2--17.7\% & 1.000\\
-1 & 61.4\% & 56.8--65.9\% & 4.492\\
-2 & 74.2\% & 69.9--78.1\% & 6.282\\
+0 & 14.2 & 11.2--17.7 & 1.000\\
+1 & 61.4 & 56.8--65.9 & 4.492\\
+2 & 74.2 & 69.9--78.1 & 6.282\\
 \bottomrule
-\end{tabularx}
-\end{table}
-
-At $k=2$, every labeled cause at distance 0--2 was identified in this generated set, whereas causes at distances 3--4 were outside the candidate context. Thus, the aggregate increase primarily reflects the designed fault-distance distribution and bounded coverage; it does not demonstrate unrestricted RCA effectiveness or that $k=2$ is optimal in deployed systems.
-
-Table~\ref{tab:distance} makes this coverage mechanism explicit. In this generator, the heuristic ranks the injected cause first whenever the labeled cause is present in the selected neighborhood; beyond the radius, the candidate cannot be returned. The aggregate rates therefore depend strongly on the deliberately sampled distance distribution.
-
-\begin{table}[t]
+\end{tabular}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.49\textwidth}
 \centering
 \caption{RQ1: Top-1 rate by labeled-cause distance.}
 \label{tab:distance}
-\small
+\scriptsize
 \setlength{\tabcolsep}{4pt}
-\begin{tabularx}{\columnwidth}{c c c c c}
+\renewcommand{\arraystretch}{0.92}
+\begin{tabular}{c c c c c}
 \toprule
 Distance & Cases & $k=0$ & $k=1$ & $k=2$\\
 \midrule
@@ -284,21 +263,25 @@ Distance & Cases & $k=0$ & $k=1$ & $k=2$\\
 3 & 58  & 0\%   & 0\%   & 0\%\\
 4 & 55  & 0\%   & 0\%   & 0\%\\
 \bottomrule
-\end{tabularx}
-\end{table}
+\end{tabular}
+\end{minipage}
+\end{table*}
 
 \subsection{RQ2 and RQ3: Decision Behavior}
-Table~\ref{tab:rq2} shows the six RQ2 cases. All matched their predeclared expected action (6/6), and the independent policy check found zero violations. This is a controlled functional test of six chosen cases, not a statistical estimate of decision quality or expert agreement.
+All six RQ2 controlled cases matched their predeclared expected actions with zero policy violations (Table~\ref{tab:rq2}). On the RQ3 seed-separated sample ($n=500$, seed 1,000,045), CloudGuardian matched the synthetic rubric in 412/500 cases (82.4\%; nominal Wilson 95\% CI 78.8--85.5\%) versus 49/500 (9.8\%; 7.5--12.7\%) for fixed-rule; independently checked policy violations were 0/500 and 42/500 (8.4\%). An automated feasibility test confirms 0/500 infeasible rubric labels on both seed 42 and seed 1,000,045. Anomaly-only detected incident presence in 500/500 cases, a separate task where incidents align with abnormal target telemetry by design. Table~\ref{tab:family} exposes non-uniform per-family agreement: lower scores on dependency failure (53.2\%) and database overload (66.7\%) reflect faults beyond $k=2$ and continuous impact scoring versus categorical criticality rules.
 
-\begin{table}[t]
+\begin{table*}[t]
 \centering
-\caption{RQ2: Controlled contextual decisions.}
+\begin{minipage}[t]{0.44\textwidth}
+\centering
+\caption{RQ2: Controlled contextual decisions (0 violations).}
 \label{tab:rq2}
-\small
-\setlength{\tabcolsep}{4pt}
-\begin{tabularx}{\columnwidth}{Y c c}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{0.92}
+\begin{tabularx}{\textwidth}{Y c c}
 \toprule
-Case & \shortstack{Expected\\action} & \shortstack{Observed\\action}\\
+Case & Expected & Observed\\
 \midrule
 Safe high-impact baseline & FAILOVER & FAILOVER\\
 Standby unavailable & SCALE & SCALE\\
@@ -308,25 +291,21 @@ Replication unhealthy & SCALE & SCALE\\
 Migration active & SCALE & SCALE\\
 \bottomrule
 \end{tabularx}
-\end{table}
-
-On the RQ3 seed-separated sample, CloudGuardian matched the synthetic action rubric in 412/500 cases (82.4\%; nominal Wilson 95\% CI 78.8--85.5\%). The fixed-rule baseline matched 49/500 (9.8\%; 7.5--12.7\%). Independently checked policy violations were 0/500 and 42/500 (8.4\%), respectively. An automated feasibility check verifies that all generated rubric labels satisfy the same independent policy constraints (0/500 infeasible labels on both seed 42 and seed 1,000,045). These numbers measure agreement with the same simulator's rubric and families, not real-world decision accuracy or superiority over production AIOps. The anomaly-only baseline detected incident presence in 500/500 cases, but this is a separate detection task whose labels deliberately align incidents with abnormal target telemetry; it is not comparable as an action-selection result.
-
-Per-family agreement reveals non-uniform performance hidden by the aggregate (Table~\ref{tab:family}). CloudGuardian agrees with every rubric label for the healthy and low-criticality families, but agreement is lower for dependency failure (53.2\%), database overload (66.7\%), and the policy-restriction and standby-unavailable families (77.8\% each), primarily reflecting faults beyond $k=2$ and differences between continuous impact scoring and categorical criticality rules. This variation is useful for diagnosing rule/rubric alignment, but each family remains generated by the same simulator protocol; it is not evidence of performance on corresponding real incident categories.
-
-\begin{table}[t]
+\end{minipage}\hfill
+\begin{minipage}[t]{0.52\textwidth}
 \centering
-\scriptsize
-\setlength{\tabcolsep}{2.5pt}
-\caption{RQ3: Synthetic-rubric agreement by family (CG = CloudGuardian; FR = fixed-rule).}
+\caption{RQ3: Synthetic-rubric agreement by family (CG / FR).}
 \label{tab:family}
-\begin{tabularx}{\columnwidth}{Y r r r}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{0.92}
+\begin{tabularx}{\textwidth}{Y r r r}
 \toprule
-Family & $n$ & \shortstack{CG\\(\%)} & \shortstack{FR\\(\%)}\\
+Family & $n$ & CG (\%) & FR (\%)\\
 \midrule
 Database overload & 63 & 66.7 & 1.6\\
 Dependency failure & 62 & 53.2 & 3.2\\
-Healthy/no cause & 62 & 100.0 & 0.0\\
+Healthy / no cause & 62 & 100.0 & 0.0\\
 Low criticality & 63 & 100.0 & 73.0\\
 Multiple candidates & 62 & 96.8 & 0.0\\
 Policy restriction & 63 & 77.8 & 0.0\\
@@ -334,20 +313,22 @@ Standby unavailable & 63 & 77.8 & 0.0\\
 Target failure & 62 & 87.1 & 0.0\\
 \bottomrule
 \end{tabularx}
-\end{table}
+\end{minipage}
+\end{table*}
 
 \subsection{RQ4: Local Runtime}
-Table~\ref{tab:rq4} gives mean traversal and full-pipeline time; the latter includes graph reconstruction. Traversal-only timing uses a prebuilt graph, so the columns have different scopes.
+Table~\ref{tab:rq4} reports local timings (traversal uses a prebuilt graph; full pipeline includes graph reconstruction). At 500 nodes, full-pipeline p50 was 3.775\,ms and p95 was 6.244\,ms—single-host simulation measurements, not cloud-service latency or concurrent-load scalability.
 
 \begin{table}[t]
 \centering
-\caption{RQ4: Local execution time by simulated graph size.}
+\caption{RQ4: Local execution time by simulated graph size ($k=2$).}
 \label{tab:rq4}
-\small
+\scriptsize
 \setlength{\tabcolsep}{3pt}
-\begin{tabularx}{\columnwidth}{r Y c c}
+\renewcommand{\arraystretch}{0.92}
+\begin{tabularx}{\columnwidth}{r c Y c}
 \toprule
-Resources & \shortstack{Traversal\\mean (ms)} & \shortstack{Full pipeline\\mean $\pm$ SD (ms)} & \shortstack{Full pipeline\\p95 (ms)}\\
+Nodes & Trav.\ mean (ms) & Pipeline mean $\pm$ SD (ms) & p95 (ms)\\
 \midrule
 10  & 0.0058 & 0.134 $\pm$ 0.006 & 0.145\\
 25  & 0.0060 & 0.246 $\pm$ 0.011 & 0.270\\
@@ -359,23 +340,26 @@ Resources & \shortstack{Traversal\\mean (ms)} & \shortstack{Full pipeline\\mean 
 \end{tabularx}
 \end{table}
 
-At 500 resources, full-pipeline p50 was 3.775 ms and p95 was 6.244 ms. These are measurements of local simulated execution on one Windows 11/Python 3.14.5 environment, not cloud-service latency, production scalability, or concurrent-load performance.
-
 \subsection{Stage Ablation and Threshold Sensitivity}
-Table~\ref{tab:ablation} isolates individual stage contributions on the same 500-scenario RQ3 holdout set (seed 1,000,045). Removing dependency context ($k=0$) drops rubric agreement from 82.4\% to 43.0\% (206 decisions changed). Removing \textbf{g5} business impact ($B$ fixed at 0.75) drops agreement to 72.6\% (100 changed). Disabling the \textbf{g6} admissibility filter causes 74/500 (14.8\%) independent policy violations and lowers agreement to 68.2\%; removing \textbf{g4}, \textbf{g5}, and the \textbf{g6} filter together yields 41.0\% agreement and 185/500 (37.0\%) policy violations. Notably, setting only the scalar readiness score $Q=1.00$ produces zero decision changes because the binary hard gate in \textbf{g6} already rejects \texttt{FAILOVER} whenever any prerequisite is false; the scalar $Q$ cutoff becomes active only if graded/continuous readiness signals are introduced in future work.
+Table~\ref{tab:ablation} isolates stage contributions on the RQ3 holdout set ($n=500$). Removing dependency context ($k=0$) cuts agreement from 82.4\% to 43.0\% (206 flipped); fixing impact $B=0.75$ drops agreement to 72.6\% (100 flipped); skipping the g6 admissibility filter induces 74/500 (14.8\%) policy violations (68.2\% agreement); disabling g4, g5, and the g6 filter together drops agreement to 41.0\% with 185/500 (37.0\%) violations. Setting only scalar $Q=1.00$ changes zero decisions because g6's binary prerequisite gate already blocks unsafe \texttt{FAILOVER}; the scalar $Q$ cutoff activates only when graded readiness factors replace binary flags.
 
-\begin{table}[t]
+Table~\ref{tab:sensitivity} perturbs g6 cutoffs by $\pm 10\%$. Violations stay 0.0\% across all 11 settings, and agreement stays within 79.2--84.8\% ($\pm 3.2$\,pp), driven solely by the low-impact cutoff (0.35) where continuous impact differs from the rubric's categorical rule; failover-impact (0.60), readiness (0.65), and ambiguity margin (0.04) change $\leq 4$ decisions and 0.0\,pp.
+
+\begin{table*}[t]
 \centering
-\scriptsize
-\setlength{\tabcolsep}{2.5pt}
-\caption{Stage ablation on the RQ3 holdout set ($n=500$, seed 1,000,045).}
+\begin{minipage}[t]{0.48\textwidth}
+\centering
+\caption{Stage ablation on RQ3 holdout ($n=500$, seed 1,000,045).}
 \label{tab:ablation}
-\begin{tabularx}{\columnwidth}{Y r r r}
+\scriptsize
+\setlength{\tabcolsep}{2.2pt}
+\renewcommand{\arraystretch}{0.92}
+\begin{tabularx}{\textwidth}{Y r r r}
 \toprule
-Variant & \shortstack{Rubric\\(\%)} & \shortstack{Policy\\viol. (\%)} & \shortstack{Flipped\\vs. full}\\
+Variant & Rubric (\%) & Viol.\ (\%) & Flipped\\
 \midrule
 Full CloudGuardian (g1--g7) & 82.4 & 0.0 & 0\\
-w/o g3 dep. context ($k=0$) & 43.0 & 0.0 & 206\\
+w/o g3 dep.\ context ($k=0$) & 43.0 & 0.0 & 206\\
 w/o g4 scalar score ($Q=1.00$)$^\dagger$ & 82.4 & 0.0 & 0\\
 w/o g5 impact ($B=0.75$) & 72.6 & 0.0 & 100\\
 w/o g6 admissibility filter & 68.2 & 14.8 & 74\\
@@ -383,94 +367,59 @@ w/o g4 + g5 + g6 filter & 41.0 & 37.0 & 254\\
 \bottomrule
 \multicolumn{4}{@{}l}{\tiny $^\dagger$Keeps binary prerequisite filter active (see text).}\\
 \end{tabularx}
-\end{table}
-
-Table~\ref{tab:sensitivity} perturbs each \textbf{g6} rule cutoff by $\pm 10\%$ individually and jointly on the same holdout set. Policy violations remain 0.0\% across all 11 settings. Agreement varies narrowly between 79.2\% and 84.8\% ($\pm 3.2$\,pp around 82.4\%), driven by the low-impact cutoff (0.35), where \texttt{g6}'s continuous threshold differs from the rubric's categorical \texttt{low\_criticality} rule. The failover-impact (0.60), readiness (0.65), and ambiguity-margin (0.04) cutoffs each change $\leq 4$ decisions and 0.0\,pp in agreement.
-
-\begin{table}[t]
+\end{minipage}\hfill
+\begin{minipage}[t]{0.49\textwidth}
 \centering
-\scriptsize
-\setlength{\tabcolsep}{2.5pt}
-\caption{Cutoff sensitivity ($\pm 10\%$) on RQ3 holdout ($n=500$; all 0.0\% policy violations).}
+\caption{Cutoff sensitivity ($\pm 10\%$, $n=500$; all 0.0\% violations).}
 \label{tab:sensitivity}
-\begin{tabularx}{\columnwidth}{Y c r r}
+\scriptsize
+\setlength{\tabcolsep}{2.2pt}
+\renewcommand{\arraystretch}{0.92}
+\begin{tabularx}{\textwidth}{Y c r r}
 \toprule
-Perturbation & Value(s) & \shortstack{Rubric\\(\%)} & \shortstack{Flipped\\vs. def.}\\
+Perturbation & Value(s) & Rubric (\%) & Flipped\\
 \midrule
-Default cutoffs & 0.35 / 0.60 / 0.65 / 0.04 & 82.4 & 0\\
+Default cutoffs & 0.35/0.60/0.65/0.04 & 82.4 & 0\\
 Low-impact $-10\%$ & 0.315 & 84.8 & 12\\
 Low-impact $+10\%$ & 0.385 & 79.2 & 20\\
 Failover-impact $-10\%$ & 0.540 & 82.4 & 2\\
 Failover-impact $+10\%$ & 0.660 & 82.4 & 4\\
 Readiness $\pm 10\%$ & 0.585 / 0.715 & 82.4 & 0\\
 Ambiguity margin $\pm 10\%$ & 0.036 / 0.044 & 82.4 & 0\\
-All cutoffs $-10\%$ & 0.315 / 0.540 / 0.585 / 0.036 & 84.8 & 14\\
-All cutoffs $+10\%$ & 0.385 / 0.660 / 0.715 / 0.044 & 79.2 & 24\\
+All cutoffs $-10\%$ & 0.315/0.540/0.585/0.036 & 84.8 & 14\\
+All cutoffs $+10\%$ & 0.385/0.660/0.715/0.044 & 79.2 & 24\\
 \bottomrule
 \end{tabularx}
-\end{table}
+\end{minipage}
+\end{table*}
 
-\section{Discussion and Limitations}
-The experiment shows that the prototype's candidate coverage changes with the configured graph radius and that its deterministic decision rules respond to the modeled readiness, impact, and policy conditions. It does not establish why a resource failed: g3 is a transparent heuristic over generated stress and graph distance rather than formal causal discovery~\cite{ikram2022causal}. Likewise, RQ2/RQ3 expected actions are project-authored, and RQ3 reuses the same generator on a separate seed. The synthetic metrics and nominal intervals therefore support only controlled, simulator-specific observations.
+\section{Discussion, Validity, and Limitations}
+The prototype demonstrates that candidate coverage scales with $k$ and that deterministic rules respond predictably to modeled readiness, impact, and policy. However, g3 is a heuristic over generated stress and graph distance rather than formal causal discovery~\cite{ikram2022causal}, and provider adapters, rich log/trace semantics, temporal causality, missing data, evolving incidents, strong external baselines, and operator studies remain unimplemented.
 
-The framework is vendor-neutral at the internal representation and interface level; no cloud-provider adapters were evaluated. The prototype uses limited structured telemetry and does not test rich log/trace semantics, temporal causality, missing data, or evolving incidents. No operator study assesses explanation usefulness, and no production system or strong decision-capable external baseline was compared. Accordingly, real-world accuracy, causal validity, generalization, operational safety, and production scalability remain unverified. Future work should use independently authored or expert-annotated cases, diverse temporal telemetry and topologies, external decision baselines, and provider-integrated evaluation.
-
-\subsection{Validity Considerations}
-\textit{Construct validity.} RQ1's top-1 metric measures recovery of a simulator-injected resource label, not a post-incident expert judgment of root cause. RQ2's six cases test selected rule responses, not the full space of business/recovery/policy combinations. RQ3 action agreement measures conformance to a rubric authored within the same project. These measures are operationally precise for this prototype but are not validated proxies for incident resolution quality, service restoration time, or operator trust.
-
-\textit{Internal validity.} The scenario generator jointly constructs topology, fault location, telemetry, and labels; seeded noise adds variability but does not break that structural coupling. The RQ1 results also reflect distance by design: the algorithm cannot rank a resource omitted by the configured context. The separate RQ3 seed prevents reuse of the exact sampled rows, but the family definitions and generation mechanisms remain shared. It should therefore be described as seed-separated evaluation only.
-
-\textit{External and conclusion validity.} The 500 rows are not sampled from a defined population of production incidents. Family-stratified cases and the six hand-specified RQ2 examples do not support broad statistical inference. Likewise, the timing experiment covers one local implementation and one generated chain per graph size; it excludes cloud API latency, provider telemetry collection, concurrent incident load, network delays, and execution costs. A zero observed policy-violation count in these generated cases does not establish that the decision module is safe under unmodeled constraints.
-
-An appropriate next validation would preregister expected outcomes, obtain incident cases independent of the simulator, use multiple reviewers to annotate cause and action acceptability, report reviewer agreement, and compare against decision-capable baselines under identical input availability. Temporal and missing-data conditions, alternative graph structures, and policy conflicts should be deliberately held out for evaluation. Those steps are required before the present prototype can support claims of operational effectiveness or broad generalization.
+\textit{Validity.} \textbf{Construct:} RQ1 measures recovery of simulator-injected labels, RQ2 checks six chosen toggles, and RQ3 compares against a project-authored rubric—none are validated proxies for restoration time or operator trust. \textbf{Internal:} Topology, faults, telemetry, and labels co-originate in one generator, and RQ1 reflects bounded visibility by design; the separate RQ3 seed avoids row reuse but shares family definitions (seed-separated evaluation only). \textbf{External/conclusion:} 500 stratified rows and single-host chain timings exclude production telemetry, concurrent load, network delays, and cloud API costs; zero observed violations do not guarantee safety under unmodeled constraints. Future validation should preregister outcomes, use independently authored expert-annotated incidents, report inter-reviewer agreement, compare matched decision baselines, and deliberately hold out temporal, missing-data, alternative-topology, and policy-conflict cases.
 
 \section{Conclusion}
-CloudGuardian formalizes resource-centric cloud incident decision support as a bounded, seven-stage pipeline combining evidence, situation, candidate causes, recovery readiness, business impact, policy, and explanation. Its deterministic prototype and synthetic experiments demonstrate controlled behavior under the modeled conditions. Independent incident data and expert evaluation are needed before making claims about real operational effectiveness.
+CloudGuardian organizes resource-centric cloud incident decision support into seven bounded, inspectable stages combining evidence, situation, candidate causes, readiness, business impact, policy, and explanation. Reproducible synthetic experiments, worked traces, stage ablation, and $\pm 10\%$ sensitivity checks verify controlled prototype behavior; independent incident data and expert evaluation remain necessary before claiming real-world effectiveness.
 
+{\footnotesize
 \begin{thebibliography}{14}
-
-\bibitem{armbrust2010view}
-M. Armbrust \textit{et al.}, ``A view of cloud computing,'' \textit{Commun. ACM}, vol. 53, no. 4, pp. 50--58, Apr. 2010, doi: 10.1145/1721654.1721672.
-
-\bibitem{toosi2014survey}
-A. N. Toosi, R. N. Calheiros, and R. Buyya, ``Interconnected cloud computing environments: Challenges, taxonomy, and survey,'' \textit{ACM Comput. Surv.}, vol. 47, no. 1, Art. no. 7, pp. 1--47, May 2014, doi: 10.1145/2593512.
-
-\bibitem{notaro2021survey}
-P. Notaro, J. Cardoso, and M. Gerndt, ``A survey of AIOps methods for failure management,'' \textit{ACM Trans. Intell. Syst. Technol.}, vol. 12, no. 6, Art. no. 81, pp. 1--45, Nov. 2021, doi: 10.1145/3483424.
-
-\bibitem{donut}
-H. Xu \textit{et al.}, ``Donut: Unsupervised anomaly detection via variational auto-encoder for seasonal KPIs in web applications,'' in \textit{Proc. Web Conf. (WWW)}, 2018, pp. 187--196, doi: 10.1145/3178876.3185996.
-
-\bibitem{deeplog2017}
-M. Du, F. Li, G. Zheng, and V. Srikumar, ``DeepLog: Anomaly detection and diagnosis from system logs through deep learning,'' in \textit{Proc. ACM SIGSAC Conf. Comput. Commun. Secur. (CCS)}, 2017, pp. 1285--1298.
-
-\bibitem{kim2013rootcause}
-M. Kim, R. Sumbaly, and S. Shah, ``Root cause detection in a service-oriented architecture,'' in \textit{Proc. ACM SIGMETRICS}, 2013, pp. 93--104.
-
-\bibitem{thalheim2017sieve}
-J. Thalheim \textit{et al.}, ``Sieve: Actionable insights from monitored metrics in distributed systems,'' in \textit{Proc. 18th ACM/IFIP/USENIX Middleware Conf.}, 2017, pp. 14--27, doi: 10.1145/3135974.3135977.
-
-\bibitem{cloudranger}
-P. Wang \textit{et al.}, ``CloudRanger: Root cause identification for cloud native systems,'' in \textit{Proc. IEEE/ACM Int. Symp. Cluster, Cloud Grid Comput. (CCGRID)}, 2018, pp. 492--502, doi: 10.1109/CCGRID.2018.00076.
-
-\bibitem{chen2019causeinfer}
-P. Chen, Y. Qi, and D. Hou, ``CauseInfer: Automated end-to-end performance diagnosis with hierarchical causality graph in cloud environment,'' \textit{IEEE Trans. Services Comput.}, vol. 12, no. 2, pp. 214--230, Mar./Apr. 2019, doi: 10.1109/TSC.2016.2607739.
-
-\bibitem{microrca}
-L. Wu, J. Tordsson, E. Elmroth, and O. Kao, ``MicroRCA: Root cause localization of performance issues in microservices,'' in \textit{Proc. IEEE/IFIP Netw. Oper. Manage. Symp. (NOMS)}, 2020, pp. 1--9, doi: 10.1109/NOMS47738.2020.9110353.
-
-\bibitem{ikram2022causal}
-A. Ikram \textit{et al.}, ``Root cause analysis of failures in microservices through causal discovery,'' in \textit{Proc. Adv. Neural Inf. Process. Syst. (NeurIPS)}, 2022.
-
-\bibitem{zurkowski2024}
-B. \.Zurkowski and K. Zieli\'nski, ``Root cause analysis for cloud-native applications,'' \textit{IEEE Trans. Cloud Comput.}, vol. 12, no. 1, pp. 232--250, Jan.--Mar. 2024, doi: 10.1109/TCC.2024.3358823.
-
-\bibitem{zhang2025llmaiops}
-L. Zhang \textit{et al.}, ``A survey of AIOps in the era of large language models,'' \textit{arXiv preprint arXiv:2507.12472}, 2025, doi: 10.48550/arXiv.2507.12472.
-
-\bibitem{wilson1927}
-E. B. Wilson, ``Probable inference, the law of succession, and statistical inference,'' \textit{J. Amer. Statist. Assoc.}, vol. 22, no. 158, pp. 209--212, Jun. 1927, doi: 10.1080/01621459.1927.10502953.
-
+\setlength{\itemsep}{0pt}
+\setlength{\parskip}{0pt}
+\bibitem{armbrust2010view} M. Armbrust \textit{et al.}, ``A view of cloud computing,'' \textit{Commun. ACM}, vol. 53, no. 4, pp. 50--58, Apr. 2010, doi: 10.1145/1721654.1721672.
+\bibitem{toosi2014survey} A. N. Toosi, R. N. Calheiros, and R. Buyya, ``Interconnected cloud computing environments: Challenges, taxonomy, and survey,'' \textit{ACM Comput. Surv.}, vol. 47, no. 1, Art. no. 7, pp. 1--47, May 2014, doi: 10.1145/2593512.
+\bibitem{notaro2021survey} P. Notaro, J. Cardoso, and M. Gerndt, ``A survey of AIOps methods for failure management,'' \textit{ACM Trans. Intell. Syst. Technol.}, vol. 12, no. 6, Art. no. 81, pp. 1--45, Nov. 2021, doi: 10.1145/3483424.
+\bibitem{donut} H. Xu \textit{et al.}, ``Donut: Unsupervised anomaly detection via variational auto-encoder for seasonal KPIs in web applications,'' in \textit{Proc. Web Conf. (WWW)}, 2018, pp. 187--196, doi: 10.1145/3178876.3185996.
+\bibitem{deeplog2017} M. Du, F. Li, G. Zheng, and V. Srikumar, ``DeepLog: Anomaly detection and diagnosis from system logs through deep learning,'' in \textit{Proc. ACM SIGSAC Conf. Comput. Commun. Secur. (CCS)}, 2017, pp. 1285--1298.
+\bibitem{kim2013rootcause} M. Kim, R. Sumbaly, and S. Shah, ``Root cause detection in a service-oriented architecture,'' in \textit{Proc. ACM SIGMETRICS}, 2013, pp. 93--104.
+\bibitem{thalheim2017sieve} J. Thalheim \textit{et al.}, ``Sieve: Actionable insights from monitored metrics in distributed systems,'' in \textit{Proc. 18th ACM/IFIP/USENIX Middleware Conf.}, 2017, pp. 14--27, doi: 10.1145/3135974.3135977.
+\bibitem{cloudranger} P. Wang \textit{et al.}, ``CloudRanger: Root cause identification for cloud native systems,'' in \textit{Proc. IEEE/ACM Int. Symp. Cluster, Cloud Grid Comput. (CCGRID)}, 2018, pp. 492--502, doi: 10.1109/CCGRID.2018.00076.
+\bibitem{chen2019causeinfer} P. Chen, Y. Qi, and D. Hou, ``CauseInfer: Automated end-to-end performance diagnosis with hierarchical causality graph in cloud environment,'' \textit{IEEE Trans. Services Comput.}, vol. 12, no. 2, pp. 214--230, Mar./Apr. 2019, doi: 10.1109/TSC.2016.2607739.
+\bibitem{microrca} L. Wu, J. Tordsson, E. Elmroth, and O. Kao, ``MicroRCA: Root cause localization of performance issues in microservices,'' in \textit{Proc. IEEE/IFIP Netw. Oper. Manage. Symp. (NOMS)}, 2020, pp. 1--9, doi: 10.1109/NOMS47738.2020.9110353.
+\bibitem{ikram2022causal} A. Ikram \textit{et al.}, ``Root cause analysis of failures in microservices through causal discovery,'' in \textit{Proc. Adv. Neural Inf. Process. Syst. (NeurIPS)}, 2022.
+\bibitem{zurkowski2024} B. \.Zurkowski and K. Zieli\'nski, ``Root cause analysis for cloud-native applications,'' \textit{IEEE Trans. Cloud Comput.}, vol. 12, no. 1, pp. 232--250, Jan.--Mar. 2024, doi: 10.1109/TCC.2024.3358823.
+\bibitem{zhang2025llmaiops} L. Zhang \textit{et al.}, ``A survey of AIOps in the era of large language models,'' \textit{arXiv preprint arXiv:2507.12472}, 2025, doi: 10.48550/arXiv.2507.12472.
+\bibitem{wilson1927} E. B. Wilson, ``Probable inference, the law of succession, and statistical inference,'' \textit{J. Amer. Statist. Assoc.}, vol. 22, no. 158, pp. 209--212, Jun. 1927, doi: 10.1080/01621459.1927.10502953.
 \end{thebibliography}
+}
 
 \end{document}
